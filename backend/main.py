@@ -1,3 +1,4 @@
+import os
 import traceback
 from pathlib import Path
 
@@ -16,9 +17,22 @@ app = FastAPI(
     version="1.0.0",
 )
 
+# Keep localhost available for development and add the deployed Vercel URL
+# through Render's FRONTEND_URL environment variable.
+allowed_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_URL", "").split(",")
+    if origin.strip()
+]
+allowed_origins.extend([
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+])
+allowed_origins = list(dict.fromkeys(allowed_origins))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -28,6 +42,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_PATH = BASE_DIR / "data" / "cleaned_dataset.csv"
 MODEL_PATH = BASE_DIR / "ml_model" / "gamescope_rf_model.joblib"
 
+if not DATA_PATH.exists():
+    raise FileNotFoundError(f"Dataset file was not found: {DATA_PATH}")
+if not MODEL_PATH.exists():
+    raise FileNotFoundError(f"Trained model file was not found: {MODEL_PATH}")
+
 df = pd.read_csv(DATA_PATH)
 model = joblib.load(MODEL_PATH)
 
@@ -35,7 +54,7 @@ _rag_instance = None
 
 
 def get_rag():
-    """Create the RAG system only when the first chat request arrives."""
+    """Initialize the RAG assistant only when the first chat request arrives."""
     global _rag_instance
     if _rag_instance is None:
         _rag_instance = GameScopeRAG()

@@ -25,8 +25,12 @@ import {
     Bell,
     Settings,
     Brain,
-} from "lucide-react";
+    Bot,
+    Send,
+} 
 
+from "lucide-react";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 function App() {
     const [overview, setOverview] = useState(null);
     const [genres, setGenres] = useState([]);
@@ -60,13 +64,19 @@ function App() {
     const [predictionError, setPredictionError] = useState("");
     const [predictionLoading, setPredictionLoading] = useState(false);
 
+    // GameScope AI chat
+    const [chatQuestion, setChatQuestion] = useState("");
+    const [chatMessages, setChatMessages] = useState([]);
+    const [chatLoading, setChatLoading] = useState(false);
+    const [chatError, setChatError] = useState("");
+
     useEffect(() => {
-        fetch("http://127.0.0.1:8000/api/overview")
+        fetch(`${API_BASE_URL}/api/overview`)
             .then((res) => res.json())
             .then(setOverview)
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/genres")
+        fetch(`${API_BASE_URL}/api/genres`)
             .then((res) => res.json())
             .then((data) =>
                 setGenres(data.genres.map((genre, i) => ({
@@ -76,7 +86,7 @@ function App() {
             )
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/regions")
+        fetch(`${API_BASE_URL}/api/regions`)
             .then((res) => res.json())
             .then((data) =>
                 setRegions(data.regions.map((region, i) => ({
@@ -86,7 +96,7 @@ function App() {
             )
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/trends")
+        fetch(`${API_BASE_URL}/api/trends`)
             .then((res) => res.json())
             .then((data) =>
                 setTrends(data.years.map((year, i) => ({
@@ -96,7 +106,7 @@ function App() {
             )
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/platforms")
+        fetch(`${API_BASE_URL}/api/platforms`)
             .then((res) => res.json())
             .then((data) =>
                 setPlatforms(data.platforms.map((platform, i) => ({
@@ -106,7 +116,7 @@ function App() {
             )
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/publishers")
+        fetch(`${API_BASE_URL}/api/publishers`)
             .then((res) => res.json())
             .then((data) =>
                 setPublishers(data.publishers.map((publisher, i) => ({
@@ -117,7 +127,7 @@ function App() {
             .catch(console.error);
 
         // Games API
-        fetch("http://127.0.0.1:8000/api/games")
+        fetch(`${API_BASE_URL}/api/games`)
             .then((res) => {
                 if (!res.ok) throw new Error("Failed to load games");
                 return res.json();
@@ -233,7 +243,7 @@ function App() {
         };
 
         try {
-            const response = await fetch("http://127.0.0.1:8000/api/predict", {
+            const response = await fetch(`${API_BASE_URL}/api/predict`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
@@ -254,6 +264,37 @@ function App() {
         }
     };
 
+    const handleChatSubmit = async (event) => {
+        event.preventDefault();
+        const question = chatQuestion.trim();
+        if (!question || chatLoading) return;
+
+        setChatMessages((previous) => [...previous, { role: "user", content: question }]);
+        setChatQuestion("");
+        setChatError("");
+        setChatLoading(true);
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/chat`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question }),
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.detail || "The AI assistant could not answer.");
+            }
+            setChatMessages((previous) => [
+                ...previous,
+                { role: "assistant", content: data.answer || "No answer was returned.", sources: data.sources || [] },
+            ]);
+        } catch (error) {
+            setChatError(error.message || "Could not connect to GameScope AI. Check that the backend is running.");
+        } finally {
+            setChatLoading(false);
+        }
+    };
+
     return (
         <div className="app">
             {/* Sidebar */}
@@ -270,6 +311,7 @@ function App() {
                     <a onClick={() => scrollToSection("game-comparison")}><BarChart3 /> Game Comparison</a>
                     <a onClick={() => scrollToSection("prediction")}><Brain /> Sales Prediction</a>
                     <a onClick={() => scrollToSection("business-insights")}><TrendingUp /> Business Insights</a>
+                    <a onClick={() => scrollToSection("ai-assistant")}><Bot /> AI Assistant</a>
                 </nav>
 
                 <div className="sidebar-bottom">
@@ -751,6 +793,77 @@ function App() {
                     </p>
                 </section>
 
+                {/* GameScope AI Assistant */}
+                <section className="panel" id="ai-assistant">
+                    <h3><Bot size={22} style={{ verticalAlign: "middle", marginRight: 8 }} />GameScope AI Assistant</h3>
+                    <p>Ask questions about the GameScope project and its knowledge documents.</p>
+
+                    <div style={{
+                        marginTop: 18,
+                        padding: 16,
+                        minHeight: 190,
+                        maxHeight: 440,
+                        overflowY: "auto",
+                        background: "#0b1120",
+                        border: "1px solid #26334b",
+                        borderRadius: 10,
+                    }}>
+                        {chatMessages.length === 0 ? (
+                            <div style={{ color: "#94a3b8", padding: "18px 4px" }}>
+                                <p style={{ color: "#e2e8f0", fontWeight: 600 }}>Welcome to GameScope AI!</p>
+                                <p style={{ marginTop: 8 }}>Try asking: “What technologies does GameScope use?”</p>
+                            </div>
+                        ) : chatMessages.map((message, index) => (
+                            <div key={index} style={{
+                                maxWidth: "90%",
+                                margin: message.role === "user" ? "12px 0 12px auto" : "12px auto 12px 0",
+                                padding: 13,
+                                borderRadius: 10,
+                                background: message.role === "user" ? "#1d4ed8" : "#1e293b",
+                                color: "#e2e8f0",
+                                whiteSpace: "pre-wrap",
+                                lineHeight: 1.6,
+                            }}>
+                                <strong style={{ display: "block", marginBottom: 5, fontSize: 12, color: message.role === "user" ? "#dbeafe" : "#93c5fd" }}>
+                                    {message.role === "user" ? "You" : "GameScope AI"}
+                                </strong>
+                                {message.content}
+                                {message.sources?.length > 0 && (
+                                    <div style={{ marginTop: 12, paddingTop: 9, borderTop: "1px solid #475569", fontSize: 12, color: "#94a3b8" }}>
+                                        <strong>Sources:</strong> {message.sources.join(", ")}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                        {chatLoading && <p style={{ color: "#93c5fd", marginTop: 12 }}>GameScope AI is thinking...</p>}
+                    </div>
+
+                    {chatError && <p role="alert" style={{ color: "#f87171", marginTop: 12 }}>{chatError}</p>}
+
+                    <form onSubmit={handleChatSubmit} style={{ display: "flex", gap: 10, marginTop: 14 }}>
+                        <input
+                            value={chatQuestion}
+                            onChange={(event) => setChatQuestion(event.target.value)}
+                            placeholder="Ask GameScope AI a question..."
+                            aria-label="Ask GameScope AI a question"
+                            style={{ ...selectStyle, flex: 1, minWidth: 0 }}
+                            disabled={chatLoading}
+                        />
+                        <button type="submit" disabled={chatLoading || !chatQuestion.trim()} style={{
+                            display: "flex", alignItems: "center", gap: 8,
+                            padding: "10px 18px", border: 0, borderRadius: 7,
+                            background: chatLoading || !chatQuestion.trim() ? "#475569" : "#2563eb",
+                            color: "white", fontWeight: 600,
+                            cursor: chatLoading || !chatQuestion.trim() ? "not-allowed" : "pointer",
+                        }}>
+                            <Send size={16} /> Send
+                        </button>
+                    </form>
+                    <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 10 }}>
+                        Answers are grounded in the indexed GameScope documents. For live numerical analytics, use the dashboard charts and insights.
+                    </p>
+                </section>
+
                 {/* Dashboard Settings */}
                 <section className="panel" id="settings">
                     <h3>Dashboard Settings</h3>
@@ -830,3 +943,6 @@ function App() {
 }
 
 export default App;
+
+
+

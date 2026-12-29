@@ -1,17 +1,15 @@
-GAMESCOPE PROJECT KNOWLEDGE GUIDE
+﻿GAMESCOPE PROJECT KNOWLEDGE GUIDE
 Document type: Internal project guide
 Purpose: Provide grounded information about the GameScope Video Game Market Intelligence dashboard.
 
 1. PROJECT OVERVIEW
 GameScope is a video game market intelligence project. It analyzes historical video game sales data and presents summaries, comparisons, trends, regional insights, and sales estimates through a dashboard.
 
-The application uses:
-- React and Recharts for the frontend dashboard.
-- FastAPI for backend API endpoints.
-- Python and Pandas for data processing and analytics.
-- A Random Forest regression model for sales estimation.
-- LangChain, FAISS, embeddings, and Ollama for retrieval-augmented question answering.
-
+The AI assistant uses:
+- LangChain for document loading, text splitting, and retrieval.
+- Hugging Face sentence-transformer embeddings (all-MiniLM-L6-v2) for converting text into vectors.
+- FAISS for storing and retrieving relevant document chunks.
+- Groq API for generating answers using the retrieved knowledge context.
 2. DATASET
 The project uses a cleaned dataset stored as data/cleaned_dataset.csv.
 The dataset contains 16,448 records.
@@ -79,3 +77,4 @@ If the documents do not contain enough information, say that the available GameS
 For exact or up-to-date dashboard figures, direct the user to the relevant GameScope analytics view or endpoint rather than guessing.
 Explain technical terms in clear, simple English.
 When discussing predictions, explain that they are estimates and that historical sales do not guarantee future performance.
+
