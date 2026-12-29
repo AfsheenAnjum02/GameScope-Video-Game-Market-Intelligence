@@ -1,0 +1,81 @@
+GAMESCOPE PROJECT KNOWLEDGE GUIDE
+Document type: Internal project guide
+Purpose: Provide grounded information about the GameScope Video Game Market Intelligence dashboard.
+
+1. PROJECT OVERVIEW
+GameScope is a video game market intelligence project. It analyzes historical video game sales data and presents summaries, comparisons, trends, regional insights, and sales estimates through a dashboard.
+
+The application uses:
+- React and Recharts for the frontend dashboard.
+- FastAPI for backend API endpoints.
+- Python and Pandas for data processing and analytics.
+- A Random Forest regression model for sales estimation.
+- LangChain, FAISS, embeddings, and Ollama for retrieval-augmented question answering.
+
+2. DATASET
+The project uses a cleaned dataset stored as data/cleaned_dataset.csv.
+The dataset contains 16,448 records.
+
+Relevant fields include:
+- Name: video game title.
+- Platform: platform associated with the game release.
+- Genre: game genre.
+- Year_of_Release: recorded release year.
+- Publisher: publishing company.
+- NA_Sales: sales in North America, in millions.
+- EU_Sales: sales in Europe, in millions.
+- JP_Sales: sales in Japan, in millions.
+- Other_Sales: sales in other regions, in millions.
+- Global_Sales: total global sales, in millions.
+- Critic_Score: critic rating.
+- User_Score: user rating.
+
+Sales values in this dataset are expressed in millions of units.
+
+3. DASHBOARD ANALYTICS
+The backend provides these analytics endpoints:
+- /api/overview: total games, platforms, genres, publishers, and total global sales.
+- /api/genres: total global sales grouped by genre.
+- /api/platforms: total global sales grouped by platform.
+- /api/publishers: top publishers by total global sales.
+- /api/trends: total global sales grouped by release year.
+- /api/games: a sample of game records for the Games Explorer.
+- /api/regions: sales grouped into North America, Europe, Japan, and Other Regions.
+- /api/predict: estimated global sales for a supplied game profile.
+- /api/chat: retrieval-augmented answers based on the indexed knowledge documents.
+
+Important: Use the live analytics endpoints or dashboard calculations for current numerical totals, rankings, and chart values. This guide is not the source of truth for live dashboard numbers.
+
+4. REGIONAL SALES DEFINITIONS
+North America sales are represented by NA_Sales.
+Europe sales are represented by EU_Sales.
+Japan sales are represented by JP_Sales.
+Other regional sales are represented by Other_Sales.
+
+5. SALES PREDICTION
+GameScope includes a Random Forest regression model that estimates Global_Sales in millions.
+The current model uses these input features:
+- Platform
+- Genre
+- Year_of_Release
+- Publisher
+- Critic_Score
+- User_Score
+
+Because the model uses critic and user ratings, its estimate should not automatically be described as a strictly pre-release forecast. Ratings may not be available before a game is released.
+
+A model estimate is not a guarantee. Historical sales patterns do not guarantee future performance. Predictions may be inaccurate, especially for games or market conditions that differ from the training data.
+
+6. DATA LIMITATIONS
+The dataset is historical and may not include every game, platform, publisher, region, or recent release.
+Missing values and data-cleaning decisions can affect analysis.
+Sales associations and historical trends do not establish causation.
+The /api/games endpoint currently returns only the first 100 records for the Games Explorer.
+
+7. HOW THE AI ASSISTANT SHOULD ANSWER
+Answer questions using retrieved knowledge documents.
+Do not invent facts, rankings, statistics, sources, or industry claims.
+If the documents do not contain enough information, say that the available GameScope knowledge documents do not provide the answer.
+For exact or up-to-date dashboard figures, direct the user to the relevant GameScope analytics view or endpoint rather than guessing.
+Explain technical terms in clear, simple English.
+When discussing predictions, explain that they are estimates and that historical sales do not guarantee future performance.

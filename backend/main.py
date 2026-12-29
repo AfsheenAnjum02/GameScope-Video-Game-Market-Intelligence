@@ -1,16 +1,21 @@
+import traceback
+from pathlib import Path
+
 import joblib
 import pandas as pd
-from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from fastapi.middleware.cors import CORSMiddleware
+from backend.rag import GameScopeRAG
+
 
 app = FastAPI(
     title="GameScope API",
     description="Video Game Market Intelligence Backend",
-    version="1.0.0"
+    version="1.0.0",
 )
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -19,26 +24,34 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_PATH = BASE_DIR / "data" / "cleaned_dataset.csv"
+MODEL_PATH = BASE_DIR / "ml_model" / "gamescope_rf_model.joblib"
+
+df = pd.read_csv(DATA_PATH)
+model = joblib.load(MODEL_PATH)
+
+_rag_instance = None
+
+
+def get_rag():
+    """Create the RAG system only when the first chat request arrives."""
+    global _rag_instance
+    if _rag_instance is None:
+        _rag_instance = GameScopeRAG()
+    return _rag_instance
+
+
 @app.get("/")
 def home():
-    return {
-        "message": "Welcome to GameScope API!",
-        "status": "Running"
-    }
+    return {"message": "Welcome to GameScope API!", "status": "Running"}
+
 
 @app.get("/health")
 def health_check():
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_PATH = BASE_DIR / "data" / "cleaned_dataset.csv"
 
-df = pd.read_csv(DATA_PATH)
-MODEL_PATH = BASE_DIR / "ml_model" / "gamescope_rf_model.joblib"
-
-model = joblib.load(MODEL_PATH)
 class GameInput(BaseModel):
     Platform: str
     Genre: str
@@ -48,6 +61,10 @@ class GameInput(BaseModel):
     User_Score: float
 
 
+class ChatInput(BaseModel):
+    question: str
+
+
 @app.get("/api/overview")
 def get_overview():
     return {
@@ -55,7 +72,7 @@ def get_overview():
         "total_platforms": int(df["Platform"].nunique()),
         "total_genres": int(df["Genre"].nunique()),
         "total_publishers": int(df["Publisher"].nunique()),
-        "total_global_sales": round(float(df["Global_Sales"].sum()), 2)
+        "total_global_sales": round(float(df["Global_Sales"].sum()), 2),
     }
 
 
@@ -66,10 +83,9 @@ def get_genres():
         .sum()
         .sort_values(ascending=False)
     )
-
     return {
         "genres": genre_sales.index.tolist(),
-        "sales": genre_sales.round(2).tolist()
+        "sales": genre_sales.round(2).tolist(),
     }
 
 
@@ -80,10 +96,9 @@ def get_platforms():
         .sum()
         .sort_values(ascending=False)
     )
-
     return {
         "platforms": platform_sales.index.tolist(),
-        "sales": platform_sales.round(2).tolist()
+        "sales": platform_sales.round(2).tolist(),
     }
 
 
@@ -95,11 +110,11 @@ def get_publishers():
         .sort_values(ascending=False)
         .head(10)
     )
-
     return {
         "publishers": publisher_sales.index.tolist(),
-        "sales": publisher_sales.round(2).tolist()
+        "sales": publisher_sales.round(2).tolist(),
     }
+
 
 @app.get("/api/trends")
 def get_trends():
@@ -108,19 +123,24 @@ def get_trends():
         .sum()
         .sort_index()
     )
-
     return {
         "years": yearly_sales.index.astype(int).tolist(),
-        "sales": yearly_sales.round(2).tolist()
+        "sales": yearly_sales.round(2).tolist(),
     }
+
 
 @app.get("/api/games")
 def get_games():
     games = df[
-        ["Name", "Platform", "Genre", "Year_of_Release",
-         "Publisher", "Global_Sales"]
+        [
+            "Name",
+            "Platform",
+            "Genre",
+            "Year_of_Release",
+            "Publisher",
+            "Global_Sales",
+        ]
     ].head(100)
-
     return games.fillna("").to_dict(orient="records")
 
 
@@ -130,21 +150,37 @@ def get_regions():
         "North America": df["NA_Sales"].sum(),
         "Europe": df["EU_Sales"].sum(),
         "Japan": df["JP_Sales"].sum(),
-        "Other Regions": df["Other_Sales"].sum()
+        "Other Regions": df["Other_Sales"].sum(),
     }
-
     return {
         "regions": list(regions.keys()),
-        "sales": [round(float(value), 2) for value in regions.values()]
+        "sales": [round(float(value), 2) for value in regions.values()],
     }
+
 
 @app.post("/api/predict")
 def predict_sales(game: GameInput):
     input_data = pd.DataFrame([game.model_dump()])
-
     prediction = model.predict(input_data)[0]
-
     return {
         "predicted_global_sales": round(float(prediction), 2),
-        "unit": "million"
+        "unit": "million",
     }
+
+
+@app.post("/api/chat")
+def chat_with_gamescope(payload: ChatInput):
+    if not payload.question.strip():
+        raise HTTPException(status_code=400, detail="Please enter a question.")
+
+    try:
+        rag = get_rag()
+        return rag.ask(payload.question)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"GameScope AI could not answer right now: {error}",
+        )
