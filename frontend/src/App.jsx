@@ -27,6 +27,7 @@ import {
     Brain,
 } from "lucide-react";
 
+
 function App() {
     const [overview, setOverview] = useState(null);
     const [genres, setGenres] = useState([]);
