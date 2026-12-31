@@ -11,13 +11,26 @@ app = FastAPI(
     description="Video Game Market Intelligence Backend",
     version="1.0.0"
 )
+# app.add_middleware(
+#     CORSMiddleware,
+#     allow_origins=["http://localhost:5173"],
+#     allow_credentials=True,
+#     allow_methods=["*"],
+#     allow_headers=["*"],
+# )
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "https://gamescope-video-game-market-intelli.vercel.app",
+    ],
+    allow_origin_regex=r"https://gamescope-video-game-market-intelligence-fro-git-[a-z0-9-]+-anjum21\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 @app.get("/")
 def home():
