@@ -27,6 +27,10 @@ import {
     Brain,
 } from "lucide-react";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV
+        ? "http://127.0.0.1:8000"
+        : "https://gamescope-backend-ebc91.containers.snapdeploy.app");
 
 function App() {
     const [overview, setOverview] = useState(null);
@@ -62,12 +66,12 @@ function App() {
     const [predictionLoading, setPredictionLoading] = useState(false);
 
     useEffect(() => {
-        fetch("http://127.0.0.1:8000/api/overview")
+        fetch(`${API_BASE_URL}/api/overview`)
             .then((res) => res.json())
             .then(setOverview)
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/genres")
+        fetch(`${API_BASE_URL}/api/genres`)
             .then((res) => res.json())
             .then((data) =>
                 setGenres(data.genres.map((genre, i) => ({
@@ -77,7 +81,7 @@ function App() {
             )
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/regions")
+        fetch(`${API_BASE_URL}/api/regions`)
             .then((res) => res.json())
             .then((data) =>
                 setRegions(data.regions.map((region, i) => ({
@@ -87,7 +91,7 @@ function App() {
             )
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/trends")
+        fetch(`${API_BASE_URL}/api/trends`)
             .then((res) => res.json())
             .then((data) =>
                 setTrends(data.years.map((year, i) => ({
@@ -97,7 +101,7 @@ function App() {
             )
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/platforms")
+        fetch(`${API_BASE_URL}/api/platforms`)
             .then((res) => res.json())
             .then((data) =>
                 setPlatforms(data.platforms.map((platform, i) => ({
@@ -107,7 +111,7 @@ function App() {
             )
             .catch(console.error);
 
-        fetch("http://127.0.0.1:8000/api/publishers")
+        fetch(`${API_BASE_URL}/api/publishers`)
             .then((res) => res.json())
             .then((data) =>
                 setPublishers(data.publishers.map((publisher, i) => ({
@@ -118,7 +122,7 @@ function App() {
             .catch(console.error);
 
         // Games API
-        fetch("http://127.0.0.1:8000/api/games")
+        fetch(`${API_BASE_URL}/api/games`)
             .then((res) => {
                 if (!res.ok) throw new Error("Failed to load games");
                 return res.json();
@@ -234,7 +238,7 @@ function App() {
         };
 
         try {
-            const response = await fetch("http://127.0.0.1:8000/api/predict", {
+            const response = await fetch(`${API_BASE_URL}/api/predict`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
