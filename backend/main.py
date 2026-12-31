@@ -16,50 +16,59 @@ app = FastAPI(
     description="Video Game Market Intelligence Backend",
     version="1.0.0",
 )
-
-# Keep localhost available for development and add the deployed Vercel URL
-# through Render's FRONTEND_URL environment variable.
+# Keep localhost available and allow deployed Vercel domains
 allowed_origins = [
     origin.strip().rstrip("/")
     for origin in os.getenv("FRONTEND_URL", "").split(",")
     if origin.strip()
 ]
+
 allowed_origins.extend([
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "https://gamescope-video-game-market-intelli.vercel.app",
 ])
+
 allowed_origins = list(dict.fromkeys(allowed_origins))
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
+    allow_origin_regex=r"https://gamescope-video-game-market-intelligence-fro-git-[a-z0-9-]+-anjum21\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_PATH = BASE_DIR / "data" / "cleaned_dataset.csv"
-MODEL_PATH = BASE_DIR / "ml_model" / "gamescope_rf_model.joblib"
-
-if not DATA_PATH.exists():
-    raise FileNotFoundError(f"Dataset file was not found: {DATA_PATH}")
-if not MODEL_PATH.exists():
-    raise FileNotFoundError(f"Trained model file was not found: {MODEL_PATH}")
-
-df = pd.read_csv(DATA_PATH)
-model = joblib.load(MODEL_PATH)
-
-_rag_instance = None
+# (Fix CORS for Vercel deployments)
+#     allow_credentials=True,
+#     allow_methods=["*"],
+#     allow_headers=["*"],
+# )
 
 
-def get_rag():
-    """Initialize the RAG assistant only when the first chat request arrives."""
-    global _rag_instance
-    if _rag_instance is None:
-        _rag_instance = GameScopeRAG()
-    return _rag_instance
+# Allow frontend origins from environment variables and known domains
+allowed_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_URL", "").split(",")
+    if origin.strip()
+]
 
+allowed_origins.extend([
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://gamescope-video-game-market-intelli.vercel.app",
+])
+
+allowed_origins = list(dict.fromkeys(allowed_origins))
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_origin_regex=r"https://gamescope-video-game-market-intelligence-fro-git-[a-z0-9-]+-anjum21\.vercel\.app",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def home():
