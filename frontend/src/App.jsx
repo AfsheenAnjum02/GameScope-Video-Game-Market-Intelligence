@@ -25,12 +25,13 @@ import {
     Bell,
     Settings,
     Brain,
-    Bot,
-    Send,
-} 
+} from "lucide-react";
 
-from "lucide-react";
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+const API_BASE_URL = import.meta.env.VITE_API_URL ||
+    (import.meta.env.DEV
+        ? "http://127.0.0.1:8000"
+        : "https://gamescope-backend-ebc91.containers.snapdeploy.app");
+
 function App() {
     const [overview, setOverview] = useState(null);
     const [genres, setGenres] = useState([]);
@@ -64,12 +65,12 @@ function App() {
     const [predictionError, setPredictionError] = useState("");
     const [predictionLoading, setPredictionLoading] = useState(false);
 
-    // GameScope AI chat
-    const [chatQuestion, setChatQuestion] = useState("");
+    // AI Chatbot
+    const [chatInput, setChatInput] = useState("");
     const [chatMessages, setChatMessages] = useState([]);
     const [chatLoading, setChatLoading] = useState(false);
     const [chatError, setChatError] = useState("");
-
+    
     useEffect(() => {
         fetch(`${API_BASE_URL}/api/overview`)
             .then((res) => res.json())
@@ -233,6 +234,9 @@ function App() {
         setPredictionError("");
         setPredictionResult(null);
 
+       
+        
+
         const payload = {
             Platform: predictionPlatform,
             Genre: predictionGenre,
@@ -263,33 +267,46 @@ function App() {
             setPredictionLoading(false);
         }
     };
-
     const handleChatSubmit = async (event) => {
         event.preventDefault();
-        const question = chatQuestion.trim();
+
+        const question = chatInput.trim();
         if (!question || chatLoading) return;
 
-        setChatMessages((previous) => [...previous, { role: "user", content: question }]);
-        setChatQuestion("");
-        setChatError("");
+        setChatMessages((previous) => [
+            ...previous,
+            { role: "user", content: question }
+        ]);
+
+        setChatInput("");
         setChatLoading(true);
+        setChatError("");
 
         try {
             const response = await fetch(`${API_BASE_URL}/api/chat`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ question }),
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ question })
             });
+
             const data = await response.json();
+
             if (!response.ok) {
-                throw new Error(data.detail || "The AI assistant could not answer.");
+                throw new Error(data.detail || "Chat request failed");
             }
+
             setChatMessages((previous) => [
                 ...previous,
-                { role: "assistant", content: data.answer || "No answer was returned.", sources: data.sources || [] },
+                {
+                    role: "assistant",
+                    content: data.answer || "No answer returned.",
+                    sources: data.sources || []
+                }
             ]);
         } catch (error) {
-            setChatError(error.message || "Could not connect to GameScope AI. Check that the backend is running.");
+            setChatError(error.message || "Unable to connect to AI assistant.");
         } finally {
             setChatLoading(false);
         }
@@ -310,8 +327,10 @@ function App() {
                     <a onClick={() => scrollToSection("games-explorer")}><Trophy /> Top Games</a>
                     <a onClick={() => scrollToSection("game-comparison")}><BarChart3 /> Game Comparison</a>
                     <a onClick={() => scrollToSection("prediction")}><Brain /> Sales Prediction</a>
+                    <a onClick={() => scrollToSection("ai-chatbot")}>
+                        <Brain /> AI Assistant
+                    </a>
                     <a onClick={() => scrollToSection("business-insights")}><TrendingUp /> Business Insights</a>
-                    <a onClick={() => scrollToSection("ai-assistant")}><Bot /> AI Assistant</a>
                 </nav>
 
                 <div className="sidebar-bottom">
@@ -793,75 +812,126 @@ function App() {
                     </p>
                 </section>
 
-                {/* GameScope AI Assistant */}
-                <section className="panel" id="ai-assistant">
-                    <h3><Bot size={22} style={{ verticalAlign: "middle", marginRight: 8 }} />GameScope AI Assistant</h3>
-                    <p>Ask questions about the GameScope project and its knowledge documents.</p>
+                {/* AI Chatbot */}
+                <section className="panel" id="ai-chatbot">
+                    <h3>
+                        <Brain size={22} style={{ verticalAlign: "middle" }} />
+                        {" "}GameScope AI Assistant
+                    </h3>
+
+                    <p>
+                        Ask questions about video game sales, publishers,
+                        platforms, genres and market trends.
+                    </p>
 
                     <div style={{
-                        marginTop: 18,
+                        marginTop: 20,
                         padding: 16,
-                        minHeight: 190,
-                        maxHeight: 440,
+                        minHeight: 250,
+                        maxHeight: 450,
                         overflowY: "auto",
                         background: "#0b1120",
                         border: "1px solid #26334b",
-                        borderRadius: 10,
+                        borderRadius: 10
                     }}>
                         {chatMessages.length === 0 ? (
-                            <div style={{ color: "#94a3b8", padding: "18px 4px" }}>
-                                <p style={{ color: "#e2e8f0", fontWeight: 600 }}>Welcome to GameScope AI!</p>
-                                <p style={{ marginTop: 8 }}>Try asking: “What technologies does GameScope use?”</p>
+                            <div style={{ textAlign: "center", padding: 35 }}>
+                                <Brain size={38} color="#60a5fa" />
+                                <h3 style={{ marginTop: 12 }}>Welcome to GameScope AI!</h3>
+                                <p style={{ color: "#94a3b8", marginTop: 8 }}>
+                                    Ask me anything about your video game dataset.
+                                </p>
                             </div>
-                        ) : chatMessages.map((message, index) => (
-                            <div key={index} style={{
-                                maxWidth: "90%",
-                                margin: message.role === "user" ? "12px 0 12px auto" : "12px auto 12px 0",
-                                padding: 13,
-                                borderRadius: 10,
-                                background: message.role === "user" ? "#1d4ed8" : "#1e293b",
-                                color: "#e2e8f0",
-                                whiteSpace: "pre-wrap",
-                                lineHeight: 1.6,
-                            }}>
-                                <strong style={{ display: "block", marginBottom: 5, fontSize: 12, color: message.role === "user" ? "#dbeafe" : "#93c5fd" }}>
-                                    {message.role === "user" ? "You" : "GameScope AI"}
-                                </strong>
-                                {message.content}
-                                {message.sources?.length > 0 && (
-                                    <div style={{ marginTop: 12, paddingTop: 9, borderTop: "1px solid #475569", fontSize: 12, color: "#94a3b8" }}>
-                                        <strong>Sources:</strong> {message.sources.join(", ")}
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                        {chatLoading && <p style={{ color: "#93c5fd", marginTop: 12 }}>GameScope AI is thinking...</p>}
+                        ) : (
+                            chatMessages.map((message, index) => (
+                                <div key={index} style={{
+                                    marginBottom: 15,
+                                    padding: 14,
+                                    borderRadius: 9,
+                                    background: message.role === "user"
+                                        ? "#1e3a5f"
+                                        : "#1e293b",
+                                    marginLeft: message.role === "user" ? "auto" : 0,
+                                    maxWidth: "90%"
+                                }}>
+                                    <strong style={{
+                                        color: message.role === "user"
+                                            ? "#93c5fd"
+                                            : "#34d399"
+                                    }}>
+                                        {message.role === "user" ? "You" : "GameScope AI"}
+                                    </strong>
+
+                                    <p style={{
+                                        marginTop: 8,
+                                        whiteSpace: "pre-wrap",
+                                        lineHeight: 1.6
+                                    }}>
+                                        {message.content}
+                                    </p>
+
+                                    {message.sources?.length > 0 && (
+                                        <div style={{ marginTop: 10, fontSize: 12 }}>
+                                            <strong>Sources:</strong>
+                                            {message.sources.map((source, i) => (
+                                                <p key={i} style={{ color: "#94a3b8" }}>
+                                                    {typeof source === "string"
+                                                        ? source
+                                                        : JSON.stringify(source)}
+                                                </p>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))
+                        )}
+
+                        {chatLoading && (
+                            <p style={{ color: "#60a5fa" }}>
+                                GameScope AI is thinking...
+                            </p>
+                        )}
                     </div>
 
-                    {chatError && <p role="alert" style={{ color: "#f87171", marginTop: 12 }}>{chatError}</p>}
+                    {chatError && (
+                        <p style={{ color: "#f87171", marginTop: 12 }}>
+                            {chatError}
+                        </p>
+                    )}
 
-                    <form onSubmit={handleChatSubmit} style={{ display: "flex", gap: 10, marginTop: 14 }}>
+                    <form onSubmit={handleChatSubmit} style={{
+                        display: "flex",
+                        gap: 10,
+                        marginTop: 15
+                    }}>
                         <input
-                            value={chatQuestion}
-                            onChange={(event) => setChatQuestion(event.target.value)}
+                            value={chatInput}
+                            onChange={(e) => setChatInput(e.target.value)}
                             placeholder="Ask GameScope AI a question..."
-                            aria-label="Ask GameScope AI a question"
-                            style={{ ...selectStyle, flex: 1, minWidth: 0 }}
+                            style={{
+                                ...selectStyle,
+                                flex: 1,
+                                minWidth: 0
+                            }}
                             disabled={chatLoading}
                         />
-                        <button type="submit" disabled={chatLoading || !chatQuestion.trim()} style={{
-                            display: "flex", alignItems: "center", gap: 8,
-                            padding: "10px 18px", border: 0, borderRadius: 7,
-                            background: chatLoading || !chatQuestion.trim() ? "#475569" : "#2563eb",
-                            color: "white", fontWeight: 600,
-                            cursor: chatLoading || !chatQuestion.trim() ? "not-allowed" : "pointer",
-                        }}>
-                            <Send size={16} /> Send
+
+                        <button
+                            type="submit"
+                            disabled={chatLoading || !chatInput.trim()}
+                            style={{
+                                padding: "10px 20px",
+                                border: 0,
+                                borderRadius: 8,
+                                background: "#2563eb",
+                                color: "white",
+                                fontWeight: 600,
+                                cursor: "pointer"
+                            }}
+                        >
+                            {chatLoading ? "Sending..." : "Send"}
                         </button>
                     </form>
-                    <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 10 }}>
-                        Answers are grounded in the indexed GameScope documents. For live numerical analytics, use the dashboard charts and insights.
-                    </p>
                 </section>
 
                 {/* Dashboard Settings */}
@@ -943,6 +1013,3 @@ function App() {
 }
 
 export default App;
-
-
-

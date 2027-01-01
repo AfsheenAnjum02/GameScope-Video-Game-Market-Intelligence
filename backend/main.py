@@ -16,7 +16,8 @@ app = FastAPI(
     description="Video Game Market Intelligence Backend",
     version="1.0.0",
 )
-# Keep localhost available and allow deployed Vercel domains
+
+# ---------- CORS configuration ----------
 allowed_origins = [
     origin.strip().rstrip("/")
     for origin in os.getenv("FRONTEND_URL", "").split(",")
@@ -34,42 +35,97 @@ allowed_origins = list(dict.fromkeys(allowed_origins))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_origin_regex=r"https://gamescope-video-game-market-intelligence-fro-git-[a-z0-9-]+-anjum21\.vercel\.app",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-# (Fix CORS for Vercel deployments)
-#     allow_credentials=True,
-#     allow_methods=["*"],
-#     allow_headers=["*"],
-# )
-
-
-# Allow frontend origins from environment variables and known domains
-allowed_origins = [
-    origin.strip().rstrip("/")
-    for origin in os.getenv("FRONTEND_URL", "").split(",")
-    if origin.strip()
-]
-
-allowed_origins.extend([
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "https://gamescope-video-game-market-intelli.vercel.app",
-])
-
-allowed_origins = list(dict.fromkeys(allowed_origins))
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_origin_regex=r"https://gamescope-video-game-market-intelligence-fro-git-[a-z0-9-]+-anjum21\.vercel\.app",
+    allow_origin_regex=(
+        r"https://gamescope-video-game-market-intelligence-fro-git-"
+        r"[a-z0-9-]+-anjum21\.vercel\.app"
+    ),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+# ---------- Dataset and ML model loading ----------
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+REQUIRED_COLUMNS = {
+    "Name",
+    "Platform",
+    "Genre",
+    "Year_of_Release",
+    "Publisher",
+    "NA_Sales",
+    "EU_Sales",
+    "JP_Sales",
+    "Other_Sales",
+    "Global_Sales",
+}
+
+
+def load_data():
+    data_folder = ROOT_DIR / "data"
+
+    if not data_folder.exists():
+        raise RuntimeError(f"Data folder not found: {data_folder}")
+
+    for csv_path in sorted(data_folder.rglob("*.csv")):
+        try:
+            columns = set(pd.read_csv(csv_path, nrows=0).columns)
+            if REQUIRED_COLUMNS.issubset(columns):
+                print(f"Dataset loaded from: {csv_path}")
+                return pd.read_csv(csv_path)
+        except Exception:
+            traceback.print_exc()
+
+    raise RuntimeError(
+        f"No CSV with the required columns was found inside: {data_folder}"
+    )
+
+
+def load_model():
+    model_folder = ROOT_DIR / "ml_model"
+
+    if not model_folder.exists():
+        print(f"ML model folder not found: {model_folder}")
+        return None
+
+    model_files = sorted([
+        *model_folder.rglob("*.pkl"),
+        *model_folder.rglob("*.joblib"),
+    ])
+
+    if len(model_files) != 1:
+        print(
+            "Expected exactly one .pkl or .joblib model file in ml_model/. "
+            f"Found: {[str(path) for path in model_files]}"
+        )
+        return None
+
+    try:
+        print(f"Loading ML model from: {model_files[0]}")
+        return joblib.load(model_files[0])
+    except Exception:
+        traceback.print_exc()
+        return None
+
+
+# Load the dataset once when the backend starts.
+df = load_data()
+model = load_model()
+
+# Load the RAG assistant only when the chat endpoint is first used.
+rag_instance = None
+
+
+def get_rag():
+    global rag_instance
+
+    if rag_instance is None:
+        rag_instance = GameScopeRAG()
+
+    return rag_instance
+
+
+# ---------- API routes ----------
 @app.get("/")
 def home():
     return {"message": "Welcome to GameScope API!", "status": "Running"}
@@ -169,6 +225,7 @@ def get_games():
             "Global_Sales",
         ]
     ].head(100)
+
     return games.fillna("").to_dict(orient="records")
 
 
@@ -188,18 +245,35 @@ def get_regions():
 
 @app.post("/api/predict")
 def predict_sales(game: GameInput):
+    if model is None:
+        raise HTTPException(
+            status_code=503,
+            detail="ML model could not be loaded. Check the ml_model folder.",
+        )
+
     input_data = pd.DataFrame([game.model_dump()])
-    prediction = model.predict(input_data)[0]
-    return {
-        "predicted_global_sales": round(float(prediction), 2),
-        "unit": "million",
-    }
+
+    try:
+        prediction = model.predict(input_data)[0]
+        return {
+            "predicted_global_sales": round(float(prediction), 2),
+            "unit": "million",
+        }
+    except Exception as error:
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=f"Prediction failed: {error}",
+        )
 
 
 @app.post("/api/chat")
 def chat_with_gamescope(payload: ChatInput):
     if not payload.question.strip():
-        raise HTTPException(status_code=400, detail="Please enter a question.")
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter a question.",
+        )
 
     try:
         rag = get_rag()
