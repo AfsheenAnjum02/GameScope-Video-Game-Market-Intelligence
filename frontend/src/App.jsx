@@ -420,7 +420,7 @@ function App() {
             <div className="stats-grid">
                 <StatCard label="Total Games" value={overview?.total_games?.toLocaleString?.() ?? overview?.total_games ?? (dataLoading ? "Loading..." : "—")} note="Games in dataset" icon={Gamepad2} />
                 <StatCard label="Global Sales" value={overview ? formatSales(overview.total_global_sales) : dataLoading ? "Loading..." : "—"} note="Worldwide recorded sales" icon={TrendingUp} />
-                <StatCard label="Platforms" value={overview?.total_platforms ?? (dataLoading ? "Loading..." : "—")} note="Gaming platforms" icon={Layers3} />
+                <StatCard label="Platforms" value={overview?.total_platforms ?? (dataLoading ? "Loading..." : "—")} note="Gaming platforms" icon={Gamepad2} />
                 <StatCard label="Publishers" value={overview?.total_publishers ?? (dataLoading ? "Loading..." : "—")} note="Unique publishers" icon={Building2} />
             </div>
             <div className="two-column-grid">
