@@ -1,7 +1,5 @@
-
 import "./App.css";
 import { useEffect, useMemo, useState } from "react";
-
 import {
     ResponsiveContainer,
     BarChart,
@@ -13,7 +11,6 @@ import {
     CartesianGrid,
     Tooltip,
 } from "recharts";
-
 import {
     LayoutDashboard,
     Gamepad2,
@@ -21,18 +18,110 @@ import {
     TrendingUp,
     Globe,
     Trophy,
-    Search,
-    Bell,
-    Settings,
     Brain,
+    MessageCircle,
+    Building2,
+    Settings,
+    RefreshCw,
+    Search,
+    Send,
+    Menu,
+    X,
+    Sparkles,
+    Database,
+    CircleHelp,
 } from "lucide-react";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ||
+const API_BASE_URL =
+    import.meta.env.VITE_API_URL ||
     (import.meta.env.DEV
         ? "http://127.0.0.1:8000"
         : "https://gamescope-backend-ebc91.containers.snapdeploy.app");
 
+const NAV_ITEMS = [
+    { id: "ask", label: "Ask Me", icon: MessageCircle, group: "MAIN" },
+    { id: "overview", label: "Overview", icon: LayoutDashboard, group: "ANALYTICS" },
+    { id: "trends", label: "Sales Trends", icon: TrendingUp, group: "ANALYTICS" },
+    { id: "regions", label: "Regional Insights", icon: Globe, group: "ANALYTICS" },
+    { id: "games", label: "Top Games", icon: Trophy, group: "ANALYTICS" },
+    { id: "publishers", label: "Publishers", icon: Building2, group: "ANALYTICS" },
+    { id: "platforms", label: "Platforms & Genres", icon: Gamepad2, group: "ANALYTICS" },
+    { id: "comparison", label: "Game Comparison", icon: BarChart3, group: "TOOLS" },
+    { id: "prediction", label: "Sales Prediction", icon: Brain, group: "TOOLS" },
+    { id: "insights", label: "Business Insights", icon: TrendingUp, group: "TOOLS" },
+    { id: "settings", label: "Settings", icon: Settings, group: "OTHER" },
+];
+
+const FAQS = [
+    "Which game has the highest global sales?",
+    "Which publisher has the highest global sales?",
+    "Which region has the most video game sales?",
+    "What are the yearly video game sales trends?",
+    "Which gaming platform performs best?",
+];
+
+const chartTooltipStyle = {
+    backgroundColor: "#101a2d",
+    border: "1px solid #293852",
+    borderRadius: "10px",
+    color: "#f8fafc",
+};
+
+function formatSales(value) {
+    const number = Number(value);
+    return Number.isFinite(number)
+        ? `${number.toLocaleString(undefined, { maximumFractionDigits: 2 })}M`
+        : "—";
+}
+
+function PageHeading({ eyebrow, title, description, action }) {
+    return (
+        <div className="page-heading">
+            <div>
+                {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+                <h1>{title}</h1>
+                {description && <p>{description}</p>}
+            </div>
+            {action}
+        </div>
+    );
+}
+
+function StatCard({ label, value, note, icon: Icon }) {
+    return (
+        <article className="stat-card">
+            <div className="stat-card-top">
+                <span>{label}</span>
+                {Icon && <span className="stat-icon"><Icon size={19} /></span>}
+            </div>
+            <strong>{value ?? "Loading..."}</strong>
+            <small>{note}</small>
+        </article>
+    );
+}
+
+function ChartPanel({ title, subtitle, children, className = "" }) {
+    return (
+        <section className={`panel chart-panel ${className}`}>
+            <div className="panel-heading">
+                <div>
+                    <h2>{title}</h2>
+                    {subtitle && <p>{subtitle}</p>}
+                </div>
+            </div>
+            {children}
+        </section>
+    );
+}
+
+function EmptyChart({ message = "Chart data is loading..." }) {
+    return <div className="empty-state">{message}</div>;
+}
+
 function App() {
+    const [activePage, setActivePage] = useState("ask");
+    const [sidebarOpen, setSidebarOpen] = useState(false);
+
     const [overview, setOverview] = useState(null);
     const [genres, setGenres] = useState([]);
     const [regions, setRegions] = useState([]);
@@ -40,166 +129,126 @@ function App() {
     const [platforms, setPlatforms] = useState([]);
     const [publishers, setPublishers] = useState([]);
     const [games, setGames] = useState([]);
+    const [dataLoading, setDataLoading] = useState(true);
+    const [dataError, setDataError] = useState("");
 
-    // Games Explorer filters
     const [search, setSearch] = useState("");
     const [genreFilter, setGenreFilter] = useState("All");
     const [platformFilter, setPlatformFilter] = useState("All");
     const [yearFilter, setYearFilter] = useState("All");
     const [publisherFilter, setPublisherFilter] = useState("All");
     const [sortOrder, setSortOrder] = useState("high");
-    const [gamesError, setGamesError] = useState("");
 
-    // Game Comparison selections
-    const [selectedGame1, setSelectedGame1] = useState("0");
-    const [selectedGame2, setSelectedGame2] = useState("1");
+    const [selectedGame1, setSelectedGame1] = useState("");
+    const [selectedGame2, setSelectedGame2] = useState("");
 
-    // Sales Prediction form
-    const [predictionPlatform, setPredictionPlatform] = useState("Wii");
-    const [predictionGenre, setPredictionGenre] = useState("Sports");
-    const [predictionYear, setPredictionYear] = useState("2006");
-    const [predictionPublisher, setPredictionPublisher] = useState("Nintendo");
-    const [predictionCriticScore, setPredictionCriticScore] = useState("76");
-    const [predictionUserScore, setPredictionUserScore] = useState("8");
+    const [predictionPlatform, setPredictionPlatform] = useState("");
+    const [predictionGenre, setPredictionGenre] = useState("");
+    const [predictionYear, setPredictionYear] = useState("");
+    const [predictionPublisher, setPredictionPublisher] = useState("");
+    const [predictionCriticScore, setPredictionCriticScore] = useState("");
+    const [predictionUserScore, setPredictionUserScore] = useState("");
     const [predictionResult, setPredictionResult] = useState(null);
     const [predictionError, setPredictionError] = useState("");
     const [predictionLoading, setPredictionLoading] = useState(false);
 
-    // AI Chatbot
     const [chatInput, setChatInput] = useState("");
     const [chatMessages, setChatMessages] = useState([]);
     const [chatLoading, setChatLoading] = useState(false);
     const [chatError, setChatError] = useState("");
-    
+
+    const loadDashboardData = async () => {
+        setDataLoading(true);
+        setDataError("");
+        const getJson = async (path) => {
+            const response = await fetch(`${API_BASE_URL}${path}`);
+            if (!response.ok) throw new Error(`Could not load ${path} (${response.status})`);
+            return response.json();
+        };
+
+        const results = await Promise.allSettled([
+            getJson("/api/overview"),
+            getJson("/api/genres"),
+            getJson("/api/regions"),
+            getJson("/api/trends"),
+            getJson("/api/platforms"),
+            getJson("/api/publishers"),
+            getJson("/api/games"),
+        ]);
+
+        const errors = [];
+        const [overviewResult, genresResult, regionsResult, trendsResult, platformsResult, publishersResult, gamesResult] = results;
+
+        if (overviewResult.status === "fulfilled") setOverview(overviewResult.value);
+        else errors.push("overview");
+
+        const mapPairs = (result, keyName, labelName) => {
+            if (result.status !== "fulfilled") {
+                errors.push(keyName);
+                return [];
+            }
+            const data = result.value || {};
+            const labels = Array.isArray(data[keyName]) ? data[keyName] : [];
+            const values = Array.isArray(data.sales) ? data.sales : [];
+            return labels.map((label, index) => ({
+                [labelName]: label,
+                sales: Number(values[index] ?? 0),
+            }));
+        };
+
+        setGenres(mapPairs(genresResult, "genres", "genre"));
+        setRegions(mapPairs(regionsResult, "regions", "region"));
+        setTrends(mapPairs(trendsResult, "years", "year"));
+        setPlatforms(mapPairs(platformsResult, "platforms", "platform"));
+        setPublishers(mapPairs(publishersResult, "publishers", "publisher"));
+
+        if (gamesResult.status === "fulfilled") {
+            const payload = gamesResult.value;
+            const records = Array.isArray(payload)
+                ? payload
+                : payload?.games || payload?.data || [];
+            if (Array.isArray(records)) setGames(records);
+            else errors.push("games");
+        } else {
+            errors.push("games");
+        }
+
+        if (errors.length) {
+            setDataError(`Some data could not be loaded: ${errors.join(", ")}. Check that the backend is running.`);
+        }
+        setDataLoading(false);
+    };
+
     useEffect(() => {
-        fetch(`${API_BASE_URL}/api/overview`)
-            .then((res) => res.json())
-            .then(setOverview)
-            .catch(console.error);
-
-        fetch(`${API_BASE_URL}/api/genres`)
-            .then((res) => res.json())
-            .then((data) =>
-                setGenres(data.genres.map((genre, i) => ({
-                    genre,
-                    sales: data.sales[i],
-                })))
-            )
-            .catch(console.error);
-
-        fetch(`${API_BASE_URL}/api/regions`)
-            .then((res) => res.json())
-            .then((data) =>
-                setRegions(data.regions.map((region, i) => ({
-                    region,
-                    sales: data.sales[i],
-                })))
-            )
-            .catch(console.error);
-
-        fetch(`${API_BASE_URL}/api/trends`)
-            .then((res) => res.json())
-            .then((data) =>
-                setTrends(data.years.map((year, i) => ({
-                    year,
-                    sales: data.sales[i],
-                })))
-            )
-            .catch(console.error);
-
-        fetch(`${API_BASE_URL}/api/platforms`)
-            .then((res) => res.json())
-            .then((data) =>
-                setPlatforms(data.platforms.map((platform, i) => ({
-                    platform,
-                    sales: data.sales[i],
-                })))
-            )
-            .catch(console.error);
-
-        fetch(`${API_BASE_URL}/api/publishers`)
-            .then((res) => res.json())
-            .then((data) =>
-                setPublishers(data.publishers.map((publisher, i) => ({
-                    publisher,
-                    sales: data.sales[i],
-                })))
-            )
-            .catch(console.error);
-
-        // Games API
-        fetch(`${API_BASE_URL}/api/games`)
-            .then((res) => {
-                if (!res.ok) throw new Error("Failed to load games");
-                return res.json();
-            })
-            .then((data) => {
-                const records = Array.isArray(data)
-                    ? data
-                    : data.games || data.data || [];
-
-                if (!Array.isArray(records)) {
-                    throw new Error("Unexpected games API response");
-                }
-
-                setGames(records);
-            })
-            .catch((err) => {
-                console.error("Games API Error:", err);
-                setGamesError(err.message);
-            });
+        loadDashboardData();
     }, []);
-
-    const chartStyle = {
-        backgroundColor: "#111a2e",
-        border: "1px solid #26334b",
-        borderRadius: "8px",
-        color: "#ffffff",
-    };
-
-    const scrollToSection = (id) => {
-        document.getElementById(id)?.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-        });
-    };
 
     const uniqueValues = (field) =>
         [...new Set(
             games
                 .map((game) => game[field])
                 .filter((value) => value !== null && value !== undefined && value !== "")
-        )].sort((a, b) => String(a).localeCompare(String(b), undefined, {
-            numeric: true,
-        }));
+        )].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+
+    useEffect(() => {
+        if (!games.length) return;
+        const first = games[0];
+        setPredictionPlatform((current) => current || first.Platform || uniqueValues("Platform")[0] || "");
+        setPredictionGenre((current) => current || first.Genre || uniqueValues("Genre")[0] || "");
+        setPredictionYear((current) => current || String(first.Year_of_Release || ""));
+        setPredictionPublisher((current) => current || first.Publisher || uniqueValues("Publisher")[0] || "");
+        setSelectedGame1((current) => current || "0");
+        setSelectedGame2((current) => current || (games.length > 1 ? "1" : "0"));
+    }, [games]);
 
     const filteredGames = useMemo(() => {
-        let result = games.filter((game) => {
-            const matchesSearch = String(game.Name || "")
-                .toLowerCase()
-                .includes(search.toLowerCase());
-
-            const matchesGenre =
-                genreFilter === "All" || game.Genre === genreFilter;
-
-            const matchesPlatform =
-                platformFilter === "All" || game.Platform === platformFilter;
-
-            const matchesYear =
-                yearFilter === "All" ||
-                String(game.Year_of_Release) === yearFilter;
-
-            const matchesPublisher =
-                publisherFilter === "All" ||
-                game.Publisher === publisherFilter;
-
-            return (
-                matchesSearch &&
-                matchesGenre &&
-                matchesPlatform &&
-                matchesYear &&
-                matchesPublisher
-            );
+        const result = games.filter((game) => {
+            const matchesSearch = String(game.Name || "").toLowerCase().includes(search.toLowerCase());
+            const matchesGenre = genreFilter === "All" || game.Genre === genreFilter;
+            const matchesPlatform = platformFilter === "All" || game.Platform === platformFilter;
+            const matchesYear = yearFilter === "All" || String(game.Year_of_Release) === yearFilter;
+            const matchesPublisher = publisherFilter === "All" || game.Publisher === publisherFilter;
+            return matchesSearch && matchesGenre && matchesPlatform && matchesYear && matchesPublisher;
         });
 
         result.sort((a, b) =>
@@ -207,25 +256,51 @@ function App() {
                 ? Number(b.Global_Sales || 0) - Number(a.Global_Sales || 0)
                 : Number(a.Global_Sales || 0) - Number(b.Global_Sales || 0)
         );
-
         return result;
-    }, [
-        games,
-        search,
-        genreFilter,
-        platformFilter,
-        yearFilter,
-        publisherFilter,
-        sortOrder,
-    ]);
+    }, [games, search, genreFilter, platformFilter, yearFilter, publisherFilter, sortOrder]);
 
-    const selectStyle = {
-        background: "#0b1120",
-        color: "#e2e8f0",
-        border: "1px solid #334155",
-        padding: "10px",
-        borderRadius: "7px",
-        width: "100%",
+    const topGames = useMemo(
+        () => [...games].sort((a, b) => Number(b.Global_Sales || 0) - Number(a.Global_Sales || 0)).slice(0, 10),
+        [games]
+    );
+
+    const topGenre = [...genres].sort((a, b) => b.sales - a.sales)[0];
+    const topPlatform = [...platforms].sort((a, b) => b.sales - a.sales)[0];
+    const topRegion = [...regions].sort((a, b) => b.sales - a.sales)[0];
+    const topPublisher = [...publishers].sort((a, b) => b.sales - a.sales)[0];
+    const peakYear = [...trends].sort((a, b) => b.sales - a.sales)[0];
+
+    const handleChatSubmit = async (event, suggestedQuestion) => {
+        event?.preventDefault();
+        const question = (suggestedQuestion || chatInput).trim();
+        if (!question || chatLoading) return;
+
+        setChatMessages((previous) => [...previous, { role: "user", content: question }]);
+        setChatInput("");
+        setChatLoading(true);
+        setChatError("");
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/chat`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question }),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.detail || data.error || "Chat request failed");
+            setChatMessages((previous) => [
+                ...previous,
+                {
+                    role: "assistant",
+                    content: data.answer || "No answer returned.",
+                    sources: data.sources || [],
+                },
+            ]);
+        } catch (error) {
+            setChatError(error.message || "Unable to connect to the AI assistant.");
+        } finally {
+            setChatLoading(false);
+        }
     };
 
     const handlePrediction = async (event) => {
@@ -233,9 +308,6 @@ function App() {
         setPredictionLoading(true);
         setPredictionError("");
         setPredictionResult(null);
-
-       
-        
 
         const payload = {
             Platform: predictionPlatform,
@@ -252,11 +324,8 @@ function App() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload),
             });
-
             const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.detail || data.error || "Prediction request failed");
-            }
+            if (!response.ok) throw new Error(data.detail || data.error || "Prediction request failed");
             if (data.predicted_global_sales === undefined) {
                 throw new Error("The prediction API returned an unexpected response.");
             }
@@ -267,746 +336,488 @@ function App() {
             setPredictionLoading(false);
         }
     };
-    const handleChatSubmit = async (event) => {
-        event.preventDefault();
 
-        const question = chatInput.trim();
-        if (!question || chatLoading) return;
-
-        setChatMessages((previous) => [
-            ...previous,
-            { role: "user", content: question }
-        ]);
-
-        setChatInput("");
-        setChatLoading(true);
-        setChatError("");
-
-        try {
-            const response = await fetch(`${API_BASE_URL}/api/chat`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ question })
-            });
-
-            const data = await response.json();
-
-            if (!response.ok) {
-                throw new Error(data.detail || "Chat request failed");
-            }
-
-            setChatMessages((previous) => [
-                ...previous,
-                {
-                    role: "assistant",
-                    content: data.answer || "No answer returned.",
-                    sources: data.sources || []
-                }
-            ]);
-        } catch (error) {
-            setChatError(error.message || "Unable to connect to AI assistant.");
-        } finally {
-            setChatLoading(false);
-        }
+    const goToPage = (page) => {
+        setActivePage(page);
+        setSidebarOpen(false);
+        window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    return (
-        <div className="app">
-            {/* Sidebar */}
-            <aside className="sidebar">
-                <h2><Gamepad2 /> GameScope</h2>
-                <p className="menu-label">MENU</p>
+    const selectStyle = "field-control";
+    const game1 = games[Number(selectedGame1)];
+    const game2 = games[Number(selectedGame2)];
 
-                <nav>
-                    <a onClick={() => scrollToSection("overview")}><LayoutDashboard /> Overview</a>
-                    <a onClick={() => scrollToSection("analytics")}><BarChart3 /> Analytics</a>
-                    <a onClick={() => scrollToSection("trends")}><TrendingUp /> Sales Trends</a>
-                    <a onClick={() => scrollToSection("regional")}><Globe /> Regional Insights</a>
-                    <a onClick={() => scrollToSection("games-explorer")}><Trophy /> Top Games</a>
-                    <a onClick={() => scrollToSection("game-comparison")}><BarChart3 /> Game Comparison</a>
-                    <a onClick={() => scrollToSection("prediction")}><Brain /> Sales Prediction</a>
-                    <a onClick={() => scrollToSection("ai-chatbot")}>
-                        <Brain /> AI Assistant
-                    </a>
-                    <a onClick={() => scrollToSection("business-insights")}><TrendingUp /> Business Insights</a>
-                </nav>
+    const renderAskPage = () => (
+        <div className="ask-page">
+            <div className="ask-content">
+                <div className="ask-logo"><Sparkles size={25} /></div>
+                <div className="eyebrow">YOUR VIDEO GAME MARKET INTELLIGENCE ASSISTANT</div>
+                <h1 className="ask-title">Ask Me<span>.</span></h1>
+                <p className="ask-subtitle">
+                    Explore video game sales, discover market trends, and get insights from your dataset.
+                </p>
 
-                <div className="sidebar-bottom">
-                    <a onClick={() => scrollToSection("settings")}><Settings /> Settings</a>
+                <form className="ask-form" onSubmit={(event) => handleChatSubmit(event)}>
+                    <textarea
+                        value={chatInput}
+                        onChange={(event) => setChatInput(event.target.value)}
+                        placeholder="Ask anything about video game sales..."
+                        rows={2}
+                        disabled={chatLoading}
+                        aria-label="Ask GameScope AI a question"
+                    />
+                    <button type="submit" className="send-button" disabled={chatLoading || !chatInput.trim()}>
+                        {chatLoading ? "Thinking..." : "Ask AI"} <Send size={17} />
+                    </button>
+                </form>
+
+                <div className="faq-heading"><CircleHelp size={16} /> Frequently asked questions</div>
+                <div className="faq-list">
+                    {FAQS.map((question) => (
+                        <button
+                            className="faq-chip"
+                            key={question}
+                            type="button"
+                            onClick={() => handleChatSubmit(null, question)}
+                            disabled={chatLoading}
+                        >
+                            {question}<span>↗</span>
+                        </button>
+                    ))}
                 </div>
-            </aside>
 
-            <main className="main">
-                <header className="topbar">
-                    <div>
-                        <h1>Dashboard Overview</h1>
-                        <p>Video Game Market Intelligence</p>
+                {(chatError || chatMessages.length > 0 || chatLoading) && (
+                    <div className="chat-conversation">
+                        {chatMessages.map((message, index) => (
+                            <div className={`chat-message ${message.role}`} key={`${message.role}-${index}`}>
+                                <strong>{message.role === "user" ? "You" : "GameScope AI"}</strong>
+                                <p>{message.content}</p>
+                                {message.sources?.length > 0 && (
+                                    <div className="chat-sources">
+                                        <strong>Sources</strong>
+                                        {message.sources.map((source, sourceIndex) => (
+                                            <span key={sourceIndex}>
+                                                {typeof source === "string" ? source : JSON.stringify(source)}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                        {chatLoading && <div className="chat-status">GameScope AI is thinking...</div>}
+                        {chatError && <div className="error-message">{chatError}</div>}
                     </div>
-                    <div className="header-actions">
-                        <Search />
-                        <Bell />
-                    </div>
-                </header>
+                )}
+            </div>
+            <div className="ask-footnote"><Database size={14} /> Answers are generated using your GameScope data and connected AI assistant.</div>
+        </div>
+    );
 
-                <section className="welcome">
-                    <h2>Welcome to GameScope</h2>
-                    <p>
-                        Explore video game sales, market trends,
-                        regional performance and predictions.
-                    </p>
-                </section>
-
-                {/* KPI Cards */}
-                <section className="stats-grid" id="overview">
-                    <div className="stat-card">
-                        <span>Total Games</span>
-                        <h2>{overview?.total_games ?? "Loading..."}</h2>
-                        <small>Games in dataset</small>
-                    </div>
-                    <div className="stat-card">
-                        <span>Global Sales</span>
-                        <h2>{overview ? overview.total_global_sales.toLocaleString() + "M" : "Loading..."}</h2>
-                        <small>Total worldwide sales</small>
-                    </div>
-                    <div className="stat-card">
-                        <span>Platforms</span>
-                        <h2>{overview?.total_platforms ?? "Loading..."}</h2>
-                        <small>Gaming platforms</small>
-                    </div>
-                    <div className="stat-card">
-                        <span>Publishers</span>
-                        <h2>{overview?.total_publishers ?? "Loading..."}</h2>
-                        <small>Unique publishers</small>
-                    </div>
-                </section>
-
-                {/* Genre and Regional Charts */}
-                <section className="content-grid" id="analytics">
-                    <div className="panel">
-                        <h3>Genre Sales Analytics</h3>
-                        <p>Global sales by game genre (Millions)</p>
-                        <div style={{ width: "100%", height: 280, marginTop: 20 }}>
+    const renderOverview = () => (
+        <>
+            <PageHeading eyebrow="YOUR MARKET AT A GLANCE" title="Overview" description="A snapshot of the video game market based on your dataset." />
+            {dataError && <div className="notice warning">{dataError}</div>}
+            <div className="stats-grid">
+                <StatCard label="Total Games" value={overview?.total_games?.toLocaleString?.() ?? overview?.total_games ?? (dataLoading ? "Loading..." : "—")} note="Games in dataset" icon={Gamepad2} />
+                <StatCard label="Global Sales" value={overview ? formatSales(overview.total_global_sales) : dataLoading ? "Loading..." : "—"} note="Worldwide recorded sales" icon={TrendingUp} />
+                <StatCard label="Platforms" value={overview?.total_platforms ?? (dataLoading ? "Loading..." : "—")} note="Gaming platforms" icon={Layers3} />
+                <StatCard label="Publishers" value={overview?.total_publishers ?? (dataLoading ? "Loading..." : "—")} note="Unique publishers" icon={Building2} />
+            </div>
+            <div className="two-column-grid">
+                <ChartPanel title="Genre Sales" subtitle="Global sales by game genre (millions)">
+                    {genres.length ? (
+                        <div className="chart-wrap">
                             <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={genres}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#26334b" />
-                                    <XAxis dataKey="genre" stroke="#94a3b8" tick={{ fontSize: 10 }} interval={0} angle={-30} textAnchor="end" height={65} />
-                                    <YAxis stroke="#94a3b8" />
-                                    <Tooltip contentStyle={chartStyle} />
-                                    <Bar dataKey="sales" fill="#60a5fa" radius={[5, 5, 0, 0]} />
+                                <BarChart data={genres} margin={{ top: 12, right: 12, left: -12, bottom: 35 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#26354d" />
+                                    <XAxis dataKey="genre" stroke="#91a0b7" tick={{ fontSize: 10 }} angle={-28} textAnchor="end" interval={0} />
+                                    <YAxis stroke="#91a0b7" tick={{ fontSize: 11 }} />
+                                    <Tooltip contentStyle={chartTooltipStyle} />
+                                    <Bar dataKey="sales" fill="#8b9cfb" radius={[5, 5, 0, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
-                    </div>
-
-                    <div className="panel" id="regional">
-                        <h3>Regional Insights</h3>
-                        <p>Sales distribution by region (Millions)</p>
-                        <div style={{ width: "100%", height: 280, marginTop: 20 }}>
+                    ) : <EmptyChart />}
+                </ChartPanel>
+                <ChartPanel title="Regional Performance" subtitle="Sales contribution by region (millions)">
+                    {regions.length ? (
+                        <div className="chart-wrap">
                             <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={regions}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#26334b" />
-                                    <XAxis dataKey="region" stroke="#94a3b8" tick={{ fontSize: 11 }} />
-                                    <YAxis stroke="#94a3b8" />
-                                    <Tooltip contentStyle={chartStyle} />
-                                    <Bar dataKey="sales" fill="#34d399" radius={[5, 5, 0, 0]} />
+                                <BarChart data={regions} margin={{ top: 12, right: 12, left: -12, bottom: 8 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#26354d" />
+                                    <XAxis dataKey="region" stroke="#91a0b7" tick={{ fontSize: 11 }} />
+                                    <YAxis stroke="#91a0b7" tick={{ fontSize: 11 }} />
+                                    <Tooltip contentStyle={chartTooltipStyle} />
+                                    <Bar dataKey="sales" fill="#42c6a5" radius={[5, 5, 0, 0]} />
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
-                    </div>
-                </section>
+                    ) : <EmptyChart />}
+                </ChartPanel>
+            </div>
+            <div className="insight-strip">
+                <div><span>Top genre</span><strong>{topGenre?.genre || "—"}</strong></div>
+                <div><span>Leading platform</span><strong>{topPlatform?.platform || "—"}</strong></div>
+                <div><span>Top publisher</span><strong>{topPublisher?.publisher || "—"}</strong></div>
+                <div><span>Peak sales year</span><strong>{peakYear?.year || "—"}</strong></div>
+            </div>
+        </>
+    );
 
-                {/* Yearly Trends */}
-                <section className="panel" id="trends">
-                    <h3>Yearly Sales Trends</h3>
-                    <p>Global sales by release year (Millions)</p>
-                    <div style={{ width: "100%", height: 320, marginTop: 20 }}>
+    const renderTrends = () => (
+        <>
+            <PageHeading eyebrow="HISTORICAL PERFORMANCE" title="Sales Trends" description="Track how global video game sales have changed across release years." />
+            <ChartPanel title="Yearly Global Sales" subtitle="Recorded global sales by release year (millions)" className="full-panel">
+                {trends.length ? (
+                    <div className="chart-wrap chart-tall">
                         <ResponsiveContainer width="100%" height="100%">
-                            <LineChart data={trends}>
-                                <CartesianGrid strokeDasharray="3 3" stroke="#26334b" />
-                                <XAxis dataKey="year" stroke="#94a3b8" />
-                                <YAxis stroke="#94a3b8" />
-                                <Tooltip contentStyle={chartStyle} />
-                                <Line type="monotone" dataKey="sales" stroke="#a78bfa" strokeWidth={3} dot={{ r: 3 }} />
+                            <LineChart data={trends} margin={{ top: 18, right: 22, left: 0, bottom: 10 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#26354d" />
+                                <XAxis dataKey="year" stroke="#91a0b7" tick={{ fontSize: 11 }} />
+                                <YAxis stroke="#91a0b7" />
+                                <Tooltip contentStyle={chartTooltipStyle} />
+                                <Line type="monotone" dataKey="sales" stroke="#9b8afb" strokeWidth={3} dot={{ r: 3, fill: "#9b8afb" }} activeDot={{ r: 6 }} />
                             </LineChart>
                         </ResponsiveContainer>
                     </div>
-                </section>
+                ) : <EmptyChart />}
+            </ChartPanel>
+            <div className="stats-grid compact-stats">
+                <StatCard label="Peak sales year" value={peakYear?.year ?? "—"} note={peakYear ? formatSales(peakYear.sales) + " recorded sales" : "Based on available data"} icon={TrendingUp} />
+                <StatCard label="Years represented" value={trends.length || "—"} note="Years with sales records" icon={BarChart3} />
+            </div>
+        </>
+    );
 
-                {/* Platform and Publisher Charts */}
-                <section className="content-grid">
-                    <div className="panel">
-                        <h3>Platform Sales</h3>
-                        <p>Global sales by gaming platform (Millions)</p>
-                        <div style={{ width: "100%", height: 650, marginTop: 20 }}>
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={platforms} layout="vertical" margin={{ left: 10, right: 20 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#26334b" />
-                                    <XAxis type="number" stroke="#94a3b8" />
-                                    <YAxis type="category" dataKey="platform" stroke="#94a3b8" width={55} tick={{ fontSize: 11 }} />
-                                    <Tooltip contentStyle={chartStyle} />
-                                    <Bar dataKey="sales" fill="#fbbf24" radius={[0, 5, 5, 0]} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
+    const renderRegions = () => (
+        <>
+            <PageHeading eyebrow="GLOBAL MARKET" title="Regional Insights" description="Understand how video game sales are distributed across regions." />
+            <div className="stats-grid compact-stats">
+                <StatCard label="Leading region" value={topRegion?.region || "—"} note={topRegion ? formatSales(topRegion.sales) + " sales" : "Regional leader"} icon={Globe} />
+                <StatCard label="Regions tracked" value={regions.length || "—"} note="Regions in the dataset" icon={Database} />
+            </div>
+            <ChartPanel title="Sales by Region" subtitle="Regional global sales comparison (millions)" className="full-panel">
+                {regions.length ? (
+                    <div className="chart-wrap chart-tall">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={regions} margin={{ top: 18, right: 20, left: 0, bottom: 10 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#26354d" />
+                                <XAxis dataKey="region" stroke="#91a0b7" />
+                                <YAxis stroke="#91a0b7" />
+                                <Tooltip contentStyle={chartTooltipStyle} />
+                                <Bar dataKey="sales" fill="#42c6a5" radius={[6, 6, 0, 0]} />
+                            </BarChart>
+                        </ResponsiveContainer>
                     </div>
-
-                    <div className="panel">
-                        <h3>Top 10 Publishers</h3>
-                        <p>Publishers ranked by global sales (Millions)</p>
-                        <div style={{ width: "100%", height: 320, marginTop: 20 }}>
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={publishers.slice(0, 10)} layout="vertical" margin={{ left: 25, right: 15 }}>
-                                    <CartesianGrid strokeDasharray="3 3" stroke="#26334b" />
-                                    <XAxis type="number" stroke="#94a3b8" />
-                                    <YAxis type="category" dataKey="publisher" stroke="#94a3b8" width={125} tick={{ fontSize: 10 }} />
-                                    <Tooltip contentStyle={chartStyle} />
-                                    <Bar dataKey="sales" fill="#f472b6" radius={[0, 5, 5, 0]} />
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </div>
+                ) : <EmptyChart />}
+            </ChartPanel>
+            <div className="data-list">
+                {regions.map((item) => (
+                    <div className="data-list-row" key={item.region}>
+                        <span>{item.region}</span><strong>{formatSales(item.sales)}</strong>
                     </div>
-                </section>
+                ))}
+            </div>
+        </>
+    );
 
-                {/* Games Explorer */}
-                <section className="panel" id="games-explorer">
-                    <h3>Games Explorer</h3>
-                    <p>Search, filter and explore video game sales data.</p>
-
-                    <div style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                        gap: 12,
-                        marginTop: 20,
-                        marginBottom: 20
-                    }}>
-                        <input
-                            style={selectStyle}
-                            placeholder="Search game name..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
-
-                        <select style={selectStyle} value={genreFilter} onChange={(e) => setGenreFilter(e.target.value)}>
-                            <option value="All">All Genres</option>
-                            {uniqueValues("Genre").map((value) => <option key={value} value={value}>{value}</option>)}
-                        </select>
-
-                        <select style={selectStyle} value={platformFilter} onChange={(e) => setPlatformFilter(e.target.value)}>
-                            <option value="All">All Platforms</option>
-                            {uniqueValues("Platform").map((value) => <option key={value} value={value}>{value}</option>)}
-                        </select>
-
-                        <select style={selectStyle} value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>
-                            <option value="All">All Years</option>
-                            {uniqueValues("Year_of_Release").map((value) => <option key={value} value={String(value)}>{value}</option>)}
-                        </select>
-
-                        <select style={selectStyle} value={publisherFilter} onChange={(e) => setPublisherFilter(e.target.value)}>
-                            <option value="All">All Publishers</option>
-                            {uniqueValues("Publisher").map((value) => <option key={value} value={value}>{value}</option>)}
-                        </select>
-
-                        <select style={selectStyle} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)}>
-                            <option value="high">Highest Sales First</option>
-                            <option value="low">Lowest Sales First</option>
-                        </select>
-                    </div>
-
-                    <p style={{ marginBottom: 12 }}>
-                        Showing <strong>{filteredGames.length}</strong> games
-                    </p>
-
-                    {gamesError ? (
-                        <p style={{ color: "#f87171" }}>Could not load games: {gamesError}</p>
-                    ) : games.length === 0 ? (
-                        <p>Loading games...</p>
-                    ) : filteredGames.length === 0 ? (
-                        <p>No games match your filters.</p>
-                    ) : (
-                        <div style={{ overflowX: "auto" }}>
-                            <table style={{
-                                width: "100%",
-                                borderCollapse: "collapse",
-                                minWidth: "750px",
-                                textAlign: "left"
-                            }}>
-                                <thead>
-                                    <tr style={{ background: "#1e293b" }}>
-                                        {["Game Name", "Platform", "Genre", "Year", "Publisher", "Global Sales (M)"].map((heading) => (
-                                            <th key={heading} style={{ padding: 12, borderBottom: "1px solid #334155" }}>
-                                                {heading}
-                                            </th>
-                                        ))}
+    const renderGames = () => (
+        <>
+            <PageHeading eyebrow="BEST PERFORMERS" title="Top Games" description="Explore the highest-selling games returned by your Games API." />
+            <section className="panel">
+                <div className="panel-heading"><div><h2>Top 10 Games</h2><p>Ranked by recorded global sales</p></div></div>
+                {topGames.length ? (
+                    <div className="table-wrap">
+                        <table>
+                            <thead><tr><th>Rank</th><th>Game</th><th>Platform</th><th>Genre</th><th>Release year</th><th>Global sales (M)</th></tr></thead>
+                            <tbody>
+                                {topGames.map((game, index) => (
+                                    <tr key={`${game.Name}-${game.Platform}-${index}`}>
+                                        <td><span className="rank-pill">{index + 1}</span></td>
+                                        <td className="table-strong">{game.Name || "Unknown"}</td>
+                                        <td>{game.Platform || "N/A"}</td>
+                                        <td>{game.Genre || "N/A"}</td>
+                                        <td>{game.Year_of_Release ?? "N/A"}</td>
+                                        <td className="sales-value">{formatSales(game.Global_Sales)}</td>
                                     </tr>
-                                </thead>
-                                <tbody>
-                                    {filteredGames.map((game, index) => (
-                                        <tr key={`${game.Name}-${game.Platform}-${index}`}>
-                                            <td style={{ padding: 12, borderBottom: "1px solid #26334b" }}>{game.Name || "Unknown"}</td>
-                                            <td style={{ padding: 12, borderBottom: "1px solid #26334b" }}>{game.Platform || "N/A"}</td>
-                                            <td style={{ padding: 12, borderBottom: "1px solid #26334b" }}>{game.Genre || "N/A"}</td>
-                                            <td style={{ padding: 12, borderBottom: "1px solid #26334b" }}>{game.Year_of_Release ?? "N/A"}</td>
-                                            <td style={{ padding: 12, borderBottom: "1px solid #26334b" }}>{game.Publisher || "N/A"}</td>
-                                            <td style={{ padding: 12, borderBottom: "1px solid #26334b" }}>{Number(game.Global_Sales || 0).toFixed(2)}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : <EmptyChart message={dataLoading ? "Loading games..." : "No game records were returned by the API."} />}
+            </section>
+            <section className="panel">
+                <div className="panel-heading"><div><h2>Games Explorer</h2><p>Search and filter the available game records.</p></div></div>
+                <div className="filter-grid">
+                    <input className={selectStyle} placeholder="Search game name..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                    <select className={selectStyle} value={genreFilter} onChange={(e) => setGenreFilter(e.target.value)}><option value="All">All genres</option>{uniqueValues("Genre").map((v) => <option key={v} value={v}>{v}</option>)}</select>
+                    <select className={selectStyle} value={platformFilter} onChange={(e) => setPlatformFilter(e.target.value)}><option value="All">All platforms</option>{uniqueValues("Platform").map((v) => <option key={v} value={v}>{v}</option>)}</select>
+                    <select className={selectStyle} value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}><option value="All">All years</option>{uniqueValues("Year_of_Release").map((v) => <option key={v} value={String(v)}>{v}</option>)}</select>
+                    <select className={selectStyle} value={publisherFilter} onChange={(e) => setPublisherFilter(e.target.value)}><option value="All">All publishers</option>{uniqueValues("Publisher").map((v) => <option key={v} value={v}>{v}</option>)}</select>
+                    <select className={selectStyle} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)}><option value="high">Highest sales first</option><option value="low">Lowest sales first</option></select>
+                </div>
+                <p className="result-count">Showing <strong>{filteredGames.length}</strong> games</p>
+                {filteredGames.length ? (
+                    <div className="table-wrap">
+                        <table>
+                            <thead><tr><th>Game name</th><th>Platform</th><th>Genre</th><th>Year</th><th>Publisher</th><th>Global sales (M)</th></tr></thead>
+                            <tbody>{filteredGames.map((game, index) => <tr key={`${game.Name}-${game.Platform}-${index}`}><td className="table-strong">{game.Name || "Unknown"}</td><td>{game.Platform || "N/A"}</td><td>{game.Genre || "N/A"}</td><td>{game.Year_of_Release ?? "N/A"}</td><td>{game.Publisher || "N/A"}</td><td className="sales-value">{Number(game.Global_Sales || 0).toFixed(2)}</td></tr>)}</tbody>
+                        </table>
+                    </div>
+                ) : <EmptyChart message={dataLoading ? "Loading games..." : "No games match these filters."} />}
+            </section>
+        </>
+    );
+
+    const renderPublishers = () => (
+        <>
+            <PageHeading eyebrow="PUBLISHER PERFORMANCE" title="Publishers" description="Compare publishers by their total recorded global sales." />
+            <div className="stats-grid compact-stats">
+                <StatCard label="Leading publisher" value={topPublisher?.publisher || "—"} note={topPublisher ? formatSales(topPublisher.sales) + " sales" : "Based on available data"} icon={Building2} />
+                <StatCard label="Publishers tracked" value={publishers.length || "—"} note="Publisher records returned by API" icon={Database} />
+            </div>
+            <ChartPanel title="Top Publishers" subtitle="Publisher sales ranking (millions)" className="full-panel">
+                {publishers.length ? (
+                    <div className="chart-wrap chart-extra-tall">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={publishers.slice(0, 15)} layout="vertical" margin={{ top: 8, right: 22, left: 25, bottom: 8 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="#26354d" />
+                                <XAxis type="number" stroke="#91a0b7" />
+                                <YAxis type="category" dataKey="publisher" stroke="#91a0b7" width={145} tick={{ fontSize: 10 }} />
+                                <Tooltip contentStyle={chartTooltipStyle} />
+                                <Bar dataKey="sales" fill="#e58ab8" radius={[0, 6, 6, 0]} />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                ) : <EmptyChart />}
+            </ChartPanel>
+        </>
+    );
+
+    const renderPlatforms = () => (
+        <>
+            <PageHeading eyebrow="PLATFORM & GENRE PERFORMANCE" title="Platforms & Genres" description="Explore the performance of gaming platforms and game genres." />
+            <div className="two-column-grid">
+                <ChartPanel title="Platform Sales" subtitle="Global sales by platform (millions)">
+                    {platforms.length ? (
+                        <div className="chart-wrap chart-extra-tall">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={platforms} layout="vertical" margin={{ top: 8, right: 16, left: 5, bottom: 8 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#26354d" />
+                                    <XAxis type="number" stroke="#91a0b7" />
+                                    <YAxis type="category" dataKey="platform" stroke="#91a0b7" width={48} tick={{ fontSize: 10 }} />
+                                    <Tooltip contentStyle={chartTooltipStyle} />
+                                    <Bar dataKey="sales" fill="#e9b65f" radius={[0, 5, 5, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
                         </div>
-                    )}
-                </section>
+                    ) : <EmptyChart />}
+                </ChartPanel>
+                <ChartPanel title="Genre Sales" subtitle="Global sales by genre (millions)">
+                    {genres.length ? (
+                        <div className="chart-wrap chart-extra-tall">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={genres} layout="vertical" margin={{ top: 8, right: 16, left: 5, bottom: 8 }}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#26354d" />
+                                    <XAxis type="number" stroke="#91a0b7" />
+                                    <YAxis type="category" dataKey="genre" stroke="#91a0b7" width={75} tick={{ fontSize: 10 }} />
+                                    <Tooltip contentStyle={chartTooltipStyle} />
+                                    <Bar dataKey="sales" fill="#8b9cfb" radius={[0, 5, 5, 0]} />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    ) : <EmptyChart />}
+                </ChartPanel>
+            </div>
+        </>
+    );
 
-                {/* Game Comparison */}
-                <section className="panel" id="game-comparison">
-                    <h3>Game Comparison</h3>
-                    <p>Compare two video games based on their market performance.</p>
-
-                    {gamesError ? (
-                        <p style={{ color: "#f87171" }}>Could not load games: {gamesError}</p>
-                    ) : games.length < 2 ? (
-                        <p>Loading games for comparison...</p>
-                    ) : (
-                        <>
-                            <div style={{
-                                display: "grid",
-                                gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                                gap: 15,
-                                marginTop: 20
-                            }}>
-                                <div>
-                                    <label htmlFor="compare-game-one">First Game</label>
-                                    <select
-                                        id="compare-game-one"
-                                        style={selectStyle}
-                                        value={selectedGame1}
-                                        onChange={(e) => setSelectedGame1(e.target.value)}
-                                    >
-                                        {games.map((game, index) => (
-                                            <option key={`first-${index}`} value={String(index)}>
-                                                {game.Name || "Unknown Game"} ({game.Platform || "N/A"})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label htmlFor="compare-game-two">Second Game</label>
-                                    <select
-                                        id="compare-game-two"
-                                        style={selectStyle}
-                                        value={selectedGame2}
-                                        onChange={(e) => setSelectedGame2(e.target.value)}
-                                    >
-                                        {games.map((game, index) => (
-                                            <option key={`second-${index}`} value={String(index)}>
-                                                {game.Name || "Unknown Game"} ({game.Platform || "N/A"})
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            {(() => {
-                                const game1 = games[Number(selectedGame1)];
-                                const game2 = games[Number(selectedGame2)];
-
-                                if (!game1 || !game2) return null;
-
-                                const details = [
-                                    { label: "Platform", key: "Platform" },
-                                    { label: "Genre", key: "Genre" },
-                                    { label: "Release Year", key: "Year_of_Release" },
-                                    { label: "Publisher", key: "Publisher" },
-                                    { label: "Global Sales (Millions)", key: "Global_Sales" },
-                                ];
-
-                                const sales1 = Number(game1.Global_Sales || 0);
-                                const sales2 = Number(game2.Global_Sales || 0);
-
-                                return (
-                                    <div style={{ overflowX: "auto", marginTop: 25 }}>
-                                        <table style={{
-                                            width: "100%",
-                                            minWidth: "550px",
-                                            borderCollapse: "collapse",
-                                            textAlign: "center"
-                                        }}>
-                                            <thead>
-                                                <tr style={{ background: "#1e293b" }}>
-                                                    <th style={{ padding: 14 }}>Details</th>
-                                                    <th style={{ padding: 14, color: "#60a5fa" }}>{game1.Name || "Game 1"}</th>
-                                                    <th style={{ padding: 14, color: "#34d399" }}>{game2.Name || "Game 2"}</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {details.map((item) => (
-                                                    <tr key={item.key}>
-                                                        <td style={{ padding: 13, borderBottom: "1px solid #26334b", fontWeight: "bold" }}>
-                                                            {item.label}
-                                                        </td>
-                                                        <td style={{ padding: 13, borderBottom: "1px solid #26334b" }}>
-                                                            {item.key === "Global_Sales" ? sales1.toFixed(2) : (game1[item.key] ?? "N/A")}
-                                                        </td>
-                                                        <td style={{ padding: 13, borderBottom: "1px solid #26334b" }}>
-                                                            {item.key === "Global_Sales" ? sales2.toFixed(2) : (game2[item.key] ?? "N/A")}
-                                                        </td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
-
-                                        <div style={{ marginTop: 20, padding: 16, background: "#1e293b", borderRadius: 10 }}>
-                                            <h3>Comparison Result</h3>
-                                            {sales1 > sales2 ? (
-                                                <p style={{ color: "#60a5fa", marginTop: 10 }}>
-                                                    {game1.Name} has higher global sales by {(sales1 - sales2).toFixed(2)} million.
-                                                </p>
-                                            ) : sales2 > sales1 ? (
-                                                <p style={{ color: "#34d399", marginTop: 10 }}>
-                                                    {game2.Name} has higher global sales by {(sales2 - sales1).toFixed(2)} million.
-                                                </p>
-                                            ) : (
-                                                <p style={{ marginTop: 10 }}>Both games have equal global sales.</p>
-                                            )}
-                                        </div>
+    const renderComparison = () => (
+        <>
+            <PageHeading eyebrow="SIDE-BY-SIDE ANALYSIS" title="Game Comparison" description="Compare two games using the available game records." />
+            <section className="panel">
+                {games.length < 2 ? <EmptyChart message={dataLoading ? "Loading games for comparison..." : "At least two games are needed for comparison."} /> : (
+                    <>
+                        <div className="filter-grid comparison-filters">
+                            <label>First game<select className={selectStyle} value={selectedGame1} onChange={(e) => setSelectedGame1(e.target.value)}>{games.map((game, index) => <option key={`one-${index}`} value={String(index)}>{game.Name || "Unknown"} ({game.Platform || "N/A"})</option>)}</select></label>
+                            <label>Second game<select className={selectStyle} value={selectedGame2} onChange={(e) => setSelectedGame2(e.target.value)}>{games.map((game, index) => <option key={`two-${index}`} value={String(index)}>{game.Name || "Unknown"} ({game.Platform || "N/A"})</option>)}</select></label>
+                        </div>
+                        {game1 && game2 && (
+                            <div className="comparison-grid">
+                                {[game1, game2].map((game, index) => (
+                                    <div className={`comparison-card ${index === 0 ? "blue" : "green"}`} key={`${game.Name}-${index}`}>
+                                        <span>{index === 0 ? "GAME 1" : "GAME 2"}</span>
+                                        <h3>{game.Name || "Unknown game"}</h3>
+                                        <strong>{formatSales(game.Global_Sales)}</strong>
+                                        <small>Global sales</small>
                                     </div>
+                                ))}
+                            </div>
+                        )}
+                        {game1 && game2 && (
+                            <div className="table-wrap comparison-table">
+                                <table><thead><tr><th>Detail</th><th>{game1.Name || "Game 1"}</th><th>{game2.Name || "Game 2"}</th></tr></thead>
+                                    <tbody>
+                                        {[["Platform", "Platform"], ["Genre", "Genre"], ["Release year", "Year_of_Release"], ["Publisher", "Publisher"], ["Global sales (M)", "Global_Sales"]].map(([label, key]) => (
+                                            <tr key={key}><td className="table-strong">{label}</td><td>{key === "Global_Sales" ? Number(game1[key] || 0).toFixed(2) : game1[key] ?? "N/A"}</td><td>{key === "Global_Sales" ? Number(game2[key] || 0).toFixed(2) : game2[key] ?? "N/A"}</td></tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                        {game1 && game2 && (
+                            <div className="comparison-result">
+                                {Number(game1.Global_Sales || 0) === Number(game2.Global_Sales || 0)
+                                    ? "Both games have equal recorded global sales."
+                                    : `${Number(game1.Global_Sales || 0) > Number(game2.Global_Sales || 0) ? game1.Name : game2.Name} has higher recorded global sales.`}
+                            </div>
+                        )}
+                    </>
+                )}
+            </section>
+        </>
+    );
+
+    const renderPrediction = () => (
+        <>
+            <PageHeading eyebrow="MACHINE LEARNING" title="Sales Prediction" description="Estimate global sales using your trained Random Forest model." />
+            <section className="panel prediction-panel">
+                <div className="prediction-intro"><div className="prediction-icon"><Brain size={24} /></div><div><h2>Predict global sales</h2><p>Enter game details and ratings to request a model estimate.</p></div></div>
+                <form onSubmit={handlePrediction}>
+                    <div className="form-grid">
+                        <label>Platform<select className={selectStyle} value={predictionPlatform} onChange={(e) => setPredictionPlatform(e.target.value)} required>{uniqueValues("Platform").map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+                        <label>Genre<select className={selectStyle} value={predictionGenre} onChange={(e) => setPredictionGenre(e.target.value)} required>{uniqueValues("Genre").map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+                        <label>Release year<input className={selectStyle} type="number" min="1980" max="2035" value={predictionYear} onChange={(e) => setPredictionYear(e.target.value)} required /></label>
+                        <label>Publisher<select className={selectStyle} value={predictionPublisher} onChange={(e) => setPredictionPublisher(e.target.value)} required>{uniqueValues("Publisher").map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+                        <label>Critic score (0–100)<input className={selectStyle} type="number" min="0" max="100" step="1" value={predictionCriticScore} onChange={(e) => setPredictionCriticScore(e.target.value)} required /></label>
+                        <label>User score (0–10)<input className={selectStyle} type="number" min="0" max="10" step="0.1" value={predictionUserScore} onChange={(e) => setPredictionUserScore(e.target.value)} required /></label>
+                    </div>
+                    <button className="primary-button prediction-submit" type="submit" disabled={predictionLoading || !games.length}>
+                        {predictionLoading ? "Predicting..." : "Predict Global Sales"} <TrendingUp size={17} />
+                    </button>
+                </form>
+                {predictionError && <div className="notice error">{predictionError}</div>}
+                {predictionResult && (
+                    <div className="prediction-result">
+                        <span>Predicted global sales</span>
+                        <strong>{formatSales(predictionResult.predicted_global_sales)}</strong>
+                        <p>This is a model estimate, not a guaranteed sales result.</p>
+                    </div>
+                )}
+                <p className="small-note">Note: The model uses Critic Score and User Score as inputs. These ratings may not be available before a game is released, so this is not strictly a pre-release prediction.</p>
+            </section>
+        </>
+    );
+
+    const renderInsights = () => {
+        const insightItems = [
+            { title: "Leading genre", value: topGenre?.genre, detail: topGenre ? formatSales(topGenre.sales) + " global sales" : "Waiting for data" },
+            { title: "Leading platform", value: topPlatform?.platform, detail: topPlatform ? formatSales(topPlatform.sales) + " global sales" : "Waiting for data" },
+            { title: "Strongest region", value: topRegion?.region, detail: topRegion ? formatSales(topRegion.sales) + " global sales" : "Waiting for data" },
+            { title: "Top publisher", value: topPublisher?.publisher, detail: topPublisher ? formatSales(topPublisher.sales) + " global sales" : "Waiting for data" },
+            { title: "Peak sales year", value: peakYear?.year, detail: peakYear ? formatSales(peakYear.sales) + " global sales" : "Waiting for data" },
+        ];
+        return (
+            <>
+                <PageHeading eyebrow="DATA-DRIVEN TAKEAWAYS" title="Business Insights" description="Key observations calculated from the historical sales data." />
+                <div className="insights-grid">
+                    {insightItems.map((item) => <article className="insight-card" key={item.title}><span>{item.title}</span><h2>{item.value || "—"}</h2><p>{item.detail}</p></article>)}
+                </div>
+                <section className="panel">
+                    <div className="panel-heading"><div><h2>Market takeaways</h2><p>Automatically derived from the current dataset summaries.</p></div></div>
+                    <ul className="takeaway-list">
+                        <li>{topGenre ? `${topGenre.genre} is the highest-selling genre in the available genre summary.` : "Genre data is not available yet."}</li>
+                        <li>{topPlatform ? `${topPlatform.platform} leads the available platform sales summary.` : "Platform data is not available yet."}</li>
+                        <li>{topRegion ? `${topRegion.region} contributes the largest regional sales total in the summary.` : "Regional data is not available yet."}</li>
+                        <li>{peakYear ? `${peakYear.year} is the peak year by recorded global sales in the yearly summary.` : "Yearly trend data is not available yet."}</li>
+                    </ul>
+                    <p className="small-note">These insights describe historical dataset patterns and do not guarantee future market performance.</p>
+                </section>
+            </>
+        );
+    };
+
+    const renderSettings = () => (
+        <>
+            <PageHeading eyebrow="PREFERENCES & STATUS" title="Settings" description="Refresh dashboard data or reset your current filters." />
+            <div className="settings-grid">
+                <section className="panel setting-card"><RefreshCw size={22} /><h2>Refresh dashboard data</h2><p>Fetch the latest available data from your connected FastAPI backend.</p><button className="primary-button" onClick={loadDashboardData} disabled={dataLoading}>{dataLoading ? "Refreshing..." : "Refresh data"}</button></section>
+                <section className="panel setting-card"><Search size={22} /><h2>Reset game filters</h2><p>Clear the search and restore all Games Explorer filters.</p><button className="secondary-button" onClick={() => { setSearch(""); setGenreFilter("All"); setPlatformFilter("All"); setYearFilter("All"); setPublisherFilter("All"); setSortOrder("high"); goToPage("games"); }}>Reset filters</button></section>
+                <section className="panel setting-card"><Database size={22} /><h2>Backend connection</h2><p>Current API base URL</p><code className="api-address">{API_BASE_URL}</code><span className={`connection-state ${dataError ? "offline" : "online"}`}>{dataError ? "Check connection / API responses" : dataLoading ? "Checking connection..." : "Data request completed"}</span></section>
+            </div>
+        </>
+    );
+
+    const pageContent = {
+        ask: renderAskPage,
+        overview: renderOverview,
+        trends: renderTrends,
+        regions: renderRegions,
+        games: renderGames,
+        publishers: renderPublishers,
+        platforms: renderPlatforms,
+        comparison: renderComparison,
+        prediction: renderPrediction,
+        insights: renderInsights,
+        settings: renderSettings,
+    };
+
+    const currentItem = NAV_ITEMS.find((item) => item.id === activePage);
+
+    return (
+        <div className="app-shell">
+            {sidebarOpen && <button className="mobile-overlay" aria-label="Close menu" onClick={() => setSidebarOpen(false)} />}
+            <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+                <div className="brand">
+                    <div className="brand-mark"><Gamepad2 size={23} /></div>
+                    <div><strong>GameScope</strong><span>MARKET INTELLIGENCE</span></div>
+                    <button className="mobile-close" onClick={() => setSidebarOpen(false)} aria-label="Close navigation"><X size={20} /></button>
+                </div>
+
+                <nav className="sidebar-nav">
+                    {["MAIN", "ANALYTICS", "TOOLS", "OTHER"].map((group) => (
+                        <div className="nav-group" key={group}>
+                            <div className="nav-label">{group}</div>
+                            {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
+                                const Icon = item.icon;
+                                return (
+                                    <button
+                                        key={item.id}
+                                        type="button"
+                                        className={`nav-item ${activePage === item.id ? "active" : ""}`}
+                                        onClick={() => goToPage(item.id)}
+                                    >
+                                        <Icon size={18} /><span>{item.label}</span>
+                                        {activePage === item.id && <span className="active-dot" />}
+                                    </button>
                                 );
-                            })()}
-                        </>
-                    )}
-                    <p style={{ marginTop: 14, color: "#94a3b8", fontSize: 12 }}>
-                        Comparison currently uses the games returned by the existing Games API (up to 100 records).
-                    </p>
-                </section>
-
-                {/* Sales Prediction */}
-                <section className="panel" id="prediction">
-                    <h3>Sales Prediction</h3>
-                    <p>Estimate a game's global sales using the trained Random Forest model.</p>
-
-                    <form onSubmit={handlePrediction}>
-                        <div style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-                            gap: 15,
-                            marginTop: 20,
-                        }}>
-                            <div>
-                                <label htmlFor="prediction-platform">Platform</label>
-                                <select id="prediction-platform" style={selectStyle} value={predictionPlatform} onChange={(e) => setPredictionPlatform(e.target.value)} required>
-                                    {uniqueValues("Platform").map((value) => <option key={value} value={value}>{value}</option>)}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label htmlFor="prediction-genre">Genre</label>
-                                <select id="prediction-genre" style={selectStyle} value={predictionGenre} onChange={(e) => setPredictionGenre(e.target.value)} required>
-                                    {uniqueValues("Genre").map((value) => <option key={value} value={value}>{value}</option>)}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label htmlFor="prediction-year">Release Year</label>
-                                <input id="prediction-year" type="number" min="1980" max="2035" style={selectStyle} value={predictionYear} onChange={(e) => setPredictionYear(e.target.value)} required />
-                            </div>
-
-                            <div>
-                                <label htmlFor="prediction-publisher">Publisher</label>
-                                <select id="prediction-publisher" style={selectStyle} value={predictionPublisher} onChange={(e) => setPredictionPublisher(e.target.value)} required>
-                                    {uniqueValues("Publisher").map((value) => <option key={value} value={value}>{value}</option>)}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label htmlFor="prediction-critic">Critic Score (0–100)</label>
-                                <input id="prediction-critic" type="number" min="0" max="100" step="1" style={selectStyle} value={predictionCriticScore} onChange={(e) => setPredictionCriticScore(e.target.value)} required />
-                            </div>
-
-                            <div>
-                                <label htmlFor="prediction-user">User Score (0–10)</label>
-                                <input id="prediction-user" type="number" min="0" max="10" step="0.1" style={selectStyle} value={predictionUserScore} onChange={(e) => setPredictionUserScore(e.target.value)} required />
-                            </div>
+                            })}
                         </div>
+                    ))}
+                </nav>
 
-                        <button type="submit" disabled={predictionLoading} style={{
-                            marginTop: 20,
-                            padding: "12px 22px",
-                            border: "none",
-                            borderRadius: 8,
-                            background: predictionLoading ? "#475569" : "#2563eb",
-                            color: "white",
-                            fontWeight: 600,
-                            cursor: predictionLoading ? "wait" : "pointer",
-                        }}>
-                            {predictionLoading ? "Predicting..." : "Predict Global Sales"}
-                        </button>
-                    </form>
+                <div className="sidebar-bottom">
+                    <div className="sidebar-status"><span className="status-dot" /><span>GameScope workspace</span></div>
+                    <div className="sidebar-version">VIDEO GAME MARKET INTELLIGENCE</div>
+                </div>
+            </aside>
 
-                    {predictionError && (
-                        <p role="alert" style={{ color: "#f87171", marginTop: 18 }}>{predictionError}</p>
-                    )}
-
-                    {predictionResult && (
-                        <div style={{ marginTop: 22, padding: 20, background: "#1e293b", border: "1px solid #334155", borderRadius: 10 }}>
-                            <p style={{ color: "#94a3b8" }}>Predicted Global Sales</p>
-                            <h2 style={{ color: "#34d399", fontSize: 30, marginTop: 8 }}>
-                                {Number(predictionResult.predicted_global_sales).toFixed(2)} {predictionResult.unit || "million"}
-                            </h2>
-                            <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 10 }}>
-                                This is a model estimate based on the selected game details and ratings, not a guaranteed sales result.
-                            </p>
-                        </div>
-                    )}
-
-                    <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 18 }}>
-                        Note: This model uses Critic Score and User Score as inputs. These ratings may not be available before a game is released, so this is not strictly a pre-release prediction.
-                    </p>
-                </section>
-
-                {/* Business Insights */}
-                <section className="panel" id="business-insights">
-                    <h3>Business Insights</h3>
-                    <p>Quick market observations based on the historical sales data in this dashboard.</p>
-
-                    {(() => {
-                        const topGenre = [...genres].sort((a, b) => b.sales - a.sales)[0];
-                        const topPlatform = [...platforms].sort((a, b) => b.sales - a.sales)[0];
-                        const topRegion = [...regions].sort((a, b) => b.sales - a.sales)[0];
-                        const topPublisher = [...publishers].sort((a, b) => b.sales - a.sales)[0];
-                        const peakYear = [...trends].sort((a, b) => b.sales - a.sales)[0];
-                        const insights = [
-                            { title: "Leading Genre", value: topGenre?.genre, detail: topGenre ? `${Number(topGenre.sales).toFixed(2)} million global sales` : "Loading data..." },
-                            { title: "Leading Platform", value: topPlatform?.platform, detail: topPlatform ? `${Number(topPlatform.sales).toFixed(2)} million global sales` : "Loading data..." },
-                            { title: "Strongest Region", value: topRegion?.region, detail: topRegion ? `${Number(topRegion.sales).toFixed(2)} million global sales` : "Loading data..." },
-                            { title: "Top Publisher", value: topPublisher?.publisher, detail: topPublisher ? `${Number(topPublisher.sales).toFixed(2)} million global sales` : "Loading data..." },
-                            { title: "Peak Sales Year", value: peakYear?.year, detail: peakYear ? `${Number(peakYear.sales).toFixed(2)} million global sales` : "Loading data..." },
-                        ];
-
-                        return (
-                            <>
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 14, marginTop: 20 }}>
-                                    {insights.map((item) => (
-                                        <div key={item.title} style={{ background: "#111a2e", border: "1px solid #26334b", borderRadius: 10, padding: 16 }}>
-                                            <p style={{ color: "#94a3b8", fontSize: 13 }}>{item.title}</p>
-                                            <h3 style={{ color: "#e2e8f0", margin: "10px 0", overflowWrap: "anywhere" }}>{item.value ?? "Loading..."}</h3>
-                                            <p style={{ color: "#34d399", fontSize: 12 }}>{item.detail}</p>
-                                        </div>
-                                    ))}
-                                </div>
-                                <div style={{ marginTop: 20, padding: 16, background: "#1e293b", borderRadius: 10 }}>
-                                    <h3>Market Takeaways</h3>
-                                    <ul style={{ paddingLeft: 20, lineHeight: 1.9, color: "#cbd5e1", marginTop: 10 }}>
-                                        <li>{topGenre ? `${topGenre.genre} is the highest-selling genre in the dataset.` : "Genre data is loading."}</li>
-                                        <li>{topPlatform ? `${topPlatform.platform} leads the listed platforms in total global sales.` : "Platform data is loading."}</li>
-                                        <li>{topRegion ? `${topRegion.region} contributes the largest regional sales total.` : "Regional data is loading."}</li>
-                                        <li>{peakYear ? `${peakYear.year} is the peak year by recorded global sales.` : "Yearly trend data is loading."}</li>
-                                    </ul>
-                                </div>
-                            </>
-                        );
-                    })()}
-                    <p style={{ color: "#94a3b8", fontSize: 12, marginTop: 16 }}>
-                        These insights describe historical dataset patterns. They do not guarantee future market performance.
-                    </p>
-                </section>
-
-                {/* AI Chatbot */}
-                <section className="panel" id="ai-chatbot">
-                    <h3>
-                        <Brain size={22} style={{ verticalAlign: "middle" }} />
-                        {" "}GameScope AI Assistant
-                    </h3>
-
-                    <p>
-                        Ask questions about video game sales, publishers,
-                        platforms, genres and market trends.
-                    </p>
-
-                    <div style={{
-                        marginTop: 20,
-                        padding: 16,
-                        minHeight: 250,
-                        maxHeight: 450,
-                        overflowY: "auto",
-                        background: "#0b1120",
-                        border: "1px solid #26334b",
-                        borderRadius: 10
-                    }}>
-                        {chatMessages.length === 0 ? (
-                            <div style={{ textAlign: "center", padding: 35 }}>
-                                <Brain size={38} color="#60a5fa" />
-                                <h3 style={{ marginTop: 12 }}>Welcome to GameScope AI!</h3>
-                                <p style={{ color: "#94a3b8", marginTop: 8 }}>
-                                    Ask me anything about your video game dataset.
-                                </p>
-                            </div>
-                        ) : (
-                            chatMessages.map((message, index) => (
-                                <div key={index} style={{
-                                    marginBottom: 15,
-                                    padding: 14,
-                                    borderRadius: 9,
-                                    background: message.role === "user"
-                                        ? "#1e3a5f"
-                                        : "#1e293b",
-                                    marginLeft: message.role === "user" ? "auto" : 0,
-                                    maxWidth: "90%"
-                                }}>
-                                    <strong style={{
-                                        color: message.role === "user"
-                                            ? "#93c5fd"
-                                            : "#34d399"
-                                    }}>
-                                        {message.role === "user" ? "You" : "GameScope AI"}
-                                    </strong>
-
-                                    <p style={{
-                                        marginTop: 8,
-                                        whiteSpace: "pre-wrap",
-                                        lineHeight: 1.6
-                                    }}>
-                                        {message.content}
-                                    </p>
-
-                                    {message.sources?.length > 0 && (
-                                        <div style={{ marginTop: 10, fontSize: 12 }}>
-                                            <strong>Sources:</strong>
-                                            {message.sources.map((source, i) => (
-                                                <p key={i} style={{ color: "#94a3b8" }}>
-                                                    {typeof source === "string"
-                                                        ? source
-                                                        : JSON.stringify(source)}
-                                                </p>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            ))
-                        )}
-
-                        {chatLoading && (
-                            <p style={{ color: "#60a5fa" }}>
-                                GameScope AI is thinking...
-                            </p>
-                        )}
+            <main className="main-area">
+                <header className="topbar">
+                    <div className="topbar-left">
+                        <button className="menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open navigation"><Menu size={21} /></button>
+                        <div><span className="breadcrumb">GAMESCOPE</span><strong>{currentItem?.label || "Ask Me"}</strong></div>
                     </div>
-
-                    {chatError && (
-                        <p style={{ color: "#f87171", marginTop: 12 }}>
-                            {chatError}
-                        </p>
-                    )}
-
-                    <form onSubmit={handleChatSubmit} style={{
-                        display: "flex",
-                        gap: 10,
-                        marginTop: 15
-                    }}>
-                        <input
-                            value={chatInput}
-                            onChange={(e) => setChatInput(e.target.value)}
-                            placeholder="Ask GameScope AI a question..."
-                            style={{
-                                ...selectStyle,
-                                flex: 1,
-                                minWidth: 0
-                            }}
-                            disabled={chatLoading}
-                        />
-
-                        <button
-                            type="submit"
-                            disabled={chatLoading || !chatInput.trim()}
-                            style={{
-                                padding: "10px 20px",
-                                border: 0,
-                                borderRadius: 8,
-                                background: "#2563eb",
-                                color: "white",
-                                fontWeight: 600,
-                                cursor: "pointer"
-                            }}
-                        >
-                            {chatLoading ? "Sending..." : "Send"}
-                        </button>
-                    </form>
-                </section>
-
-                {/* Dashboard Settings */}
-                <section className="panel" id="settings">
-                    <h3>Dashboard Settings</h3>
-                    <p>Manage dashboard data and restore the default form and filter settings.</p>
-
-                    <div style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                        gap: 15,
-                        marginTop: 20,
-                    }}>
-                        <div style={{ background: "#111a2e", border: "1px solid #26334b", borderRadius: 10, padding: 18 }}>
-                            <h4>Refresh Dashboard</h4>
-                            <p style={{ color: "#94a3b8", fontSize: 13, margin: "10px 0 16px" }}>
-                                Reload the dashboard and fetch the latest available data from the local backend.
-                            </p>
-                            <button type="button" onClick={() => window.location.reload()} style={{
-                                padding: "10px 16px", border: 0, borderRadius: 7,
-                                background: "#2563eb", color: "white", fontWeight: 600, cursor: "pointer"
-                            }}>
-                                Refresh Dashboard
-                            </button>
-                        </div>
-
-                        <div style={{ background: "#111a2e", border: "1px solid #26334b", borderRadius: 10, padding: 18 }}>
-                            <h4>Reset Games Explorer</h4>
-                            <p style={{ color: "#94a3b8", fontSize: 13, margin: "10px 0 16px" }}>
-                                Clear the search and return all game filters and sorting to their defaults.
-                            </p>
-                            <button type="button" onClick={() => {
-                                setSearch("");
-                                setGenreFilter("All");
-                                setPlatformFilter("All");
-                                setYearFilter("All");
-                                setPublisherFilter("All");
-                                setSortOrder("high");
-                            }} style={{
-                                padding: "10px 16px", border: 0, borderRadius: 7,
-                                background: "#0f766e", color: "white", fontWeight: 600, cursor: "pointer"
-                            }}>
-                                Reset Filters
-                            </button>
-                        </div>
-
-                        <div style={{ background: "#111a2e", border: "1px solid #26334b", borderRadius: 10, padding: 18 }}>
-                            <h4>Reset Prediction Form</h4>
-                            <p style={{ color: "#94a3b8", fontSize: 13, margin: "10px 0 16px" }}>
-                                Restore the sample inputs and clear the previous prediction result or error.
-                            </p>
-                            <button type="button" onClick={() => {
-                                setPredictionPlatform("Wii");
-                                setPredictionGenre("Sports");
-                                setPredictionYear("2006");
-                                setPredictionPublisher("Nintendo");
-                                setPredictionCriticScore("76");
-                                setPredictionUserScore("8");
-                                setPredictionResult(null);
-                                setPredictionError("");
-                            }} style={{
-                                padding: "10px 16px", border: 0, borderRadius: 7,
-                                background: "#7c3aed", color: "white", fontWeight: 600, cursor: "pointer"
-                            }}>
-                                Reset Prediction
-                            </button>
-                        </div>
+                    <div className="topbar-right">
+                        <span className="data-status"><span className="status-dot" /> Live dataset</span>
+                        <div className="topbar-avatar"><Gamepad2 size={18} /></div>
                     </div>
+                </header>
 
-                    <div style={{ marginTop: 20, padding: 15, borderRadius: 9, background: "#1e293b" }}>
-                        <p style={{ color: "#cbd5e1", fontSize: 13 }}>
-                            <strong>Data source:</strong> Local GameScope FastAPI backend. Keep the backend running to load dashboard data and use sales prediction.
-                        </p>
-                    </div>
-                </section>
+                <div className={`page-container ${activePage === "ask" ? "ask-container" : ""}`}>
+                    {pageContent[activePage]()}
+                </div>
+                <footer className="app-footer">GameScope <span>·</span> Video Game Market Intelligence</footer>
             </main>
         </div>
     );
