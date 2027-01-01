@@ -27,6 +27,7 @@ allowed_origins = [
 allowed_origins.extend([
     "http://localhost:5173",
     "http://127.0.0.1:5173",
+    "https://gamescope-video-game-market-intelligence-frontend-2liv8e1z1.vercel.app",
     "https://gamescope-video-game-market-intelligence-frontend-4kj32kdyd.vercel.app",
 ])
 
