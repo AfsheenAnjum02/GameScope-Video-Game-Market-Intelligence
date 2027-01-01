@@ -27,7 +27,7 @@ allowed_origins = [
 allowed_origins.extend([
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://gamescope-video-game-market-intelli.vercel.app",
+    "https://gamescope-video-game-market-intelligence-frontend-4kj32kdyd.vercel.app",
 ])
 
 allowed_origins = list(dict.fromkeys(allowed_origins))
